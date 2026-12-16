@@ -7,7 +7,7 @@
   <meta name="description" content="자동 2장 최다 빈출 추출 + 직전 회차 이월수 고정 + 최근 10회차 슬라이딩 윈도우 정밀 필터 로또 반자동 전략 조합기" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="로또 반자동 전략 조합기 & 시뮬레이터" />
-  <meta property="og:description" content="최근 10회차 통계 자동 반영 · 토요일 추첨 기준 자동 회차 전환 · 이월수 및 정밀 필터 조합" />
+  <meta property="og:description" content="실제 공식 최근 10회차 통계 자동 반영 · 토요일 추첨 기준 자동 회차 전환 · 이월수 및 정밀 필터 조합" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="로또 전략 조합기" />
@@ -73,19 +73,25 @@
     </div>
   </div>
 
-  <!-- 모달 2: 새 회차 당첨번호 빠른 입력 -->
+  <!-- 모달 2: 새 회차 / 과거 회차 당첨번호 빠른 입력 -->
   <div id="quick-round-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
         <div>
-          <h3 class="text-lg font-bold text-slate-900">당첨번호 빠른 입력</h3>
-          <p class="text-xs text-slate-500 mt-0.5">저장 즉시 최근 10회차 통계와 이월수 후보가 갱신됩니다.</p>
+          <h3 class="text-lg font-bold text-slate-900">공식 당첨번호 빠른 입력</h3>
+          <p class="text-xs text-slate-500 mt-0.5">새 회차나 과거 회차 번호를 넣으면 즉시 통계에 반영됩니다.</p>
         </div>
         <button onclick="closeQuickRoundModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
       <div class="p-6 space-y-4">
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
+          <span class="text-slate-600 font-medium">번호가 기억 안 나시나요?</span>
+          <a href="https://search.naver.com/search.naver?query=로또+당첨번호" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-600 hover:text-blue-700 underline">
+            공식 당첨번호 확인 ↗
+          </a>
+        </div>
         <div>
           <label for="quick-round-num" class="block text-xs font-bold text-slate-700 mb-1.5">회차 번호</label>
           <input type="number" id="quick-round-num" min="1" max="9999" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none" />
@@ -93,7 +99,7 @@
         <div>
           <label for="quick-round-nums" class="block text-xs font-bold text-slate-700 mb-1.5">당첨번호 6개 (+ 보너스 선택)</label>
           <input type="text" id="quick-round-nums" placeholder="예: 3, 11, 19, 24, 33, 41 + 7" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
-          <p class="text-[11px] text-slate-400 mt-1.5">쉼표나 공백으로 6개 입력, 보너스 번호는 뒤에 <code class="bg-slate-100 px-1 rounded">+ 7</code> 또는 7번째 숫자로 넣으면 자동 인식됩니다.</p>
+          <p class="text-[11px] text-slate-400 mt-1.5">쉼표·공백·하이픈(-) 모두 인식되며, 보너스는 뒤에 <code class="bg-slate-100 px-1 rounded">+ 7</code> 또는 7번째 숫자로 넣으면 자동 저장됩니다.</p>
         </div>
         <div id="quick-round-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-3"></div>
       </div>
@@ -115,11 +121,9 @@
           <div class="flex flex-wrap items-center gap-2 mb-2.5">
             <div id="header-window-badge" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold">
               <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-              최근 10회차 정밀 데이터 반영
+              최근 10회차 공식 데이터 반영
             </div>
-            <div id="header-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold">
-              <!-- JS로 렌더링 (동기화 완료 또는 미입력 경고 배지) -->
-            </div>
+            <div id="header-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"></div>
           </div>
 
           <h1 id="main-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -128,15 +132,13 @@
           <p id="main-subtitle" class="text-sm text-slate-500 mt-1">
             자동 2장 최다 빈출 추출 + 직전 회차 이월수 고정 + 끝수·합계·홀짝 정밀 필터 시뮬레이터
           </p>
-          <p id="schedule-info-text" class="text-xs text-slate-400 mt-1.5 font-medium">
-            <!-- 매주 토요일 20:45 추첨 기준 자동 회차 전환 안내 -->
-          </p>
+          <p id="schedule-info-text" class="text-xs text-slate-400 mt-1.5 font-medium"></p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
           <button onclick="openQuickRoundModal()" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-bold transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            <span id="quick-add-btn-label">새 회차 번호 입력</span>
+            <span id="quick-add-btn-label">공식 번호 입력</span>
           </button>
           <button onclick="runOneClickAll()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-bold shadow-md transition">
             <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
@@ -396,10 +398,13 @@
           <div>
             <h2 class="text-xl font-extrabold text-slate-900">당첨번호 누적 관리 <span class="text-blue-600">(최근 10회차 슬라이딩 윈도우)</span></h2>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-              매주 당첨번호를 계속 쌓아두어도 <strong>가장 최신 10개 회차만 통계(핫·콜드·끝수·이월수)에 반영</strong>되며, 11번째 이후 기록은 보관 전용으로 자동 분리됩니다.
+              기본으로 <strong>공식 1245~1254회 당첨번호</strong>가 내장되어 있으며, 이후 회차나 더 오래된 과거 회차를 자유롭게 추가·수정할 수 있습니다. 통계에는 항상 <strong>최신 10회차</strong>만 반영됩니다.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <a href="https://search.naver.com/search.naver?query=로또+당첨번호" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
+              공식 번호 조회 ↗
+            </a>
             <button onclick="exportHistoryJSON()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
               JSON 백업 복사
             </button>
@@ -407,14 +412,14 @@
               일괄 붙여넣기 / 복원
             </button>
             <button onclick="resetHistoryToDefault()" class="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
-              초기 데이터 복구
+              공식 초기값 복구
             </button>
           </div>
         </div>
 
-        <!-- 단건 추가 폼 -->
+        <!-- 단건 추가 / 수정 폼 -->
         <div class="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 sm:p-5 mb-5">
-          <h3 class="text-sm font-bold text-slate-900 mb-3">새 회차 당첨번호 추가 (또는 기존 회차 덮어쓰기)</h3>
+          <h3 class="text-sm font-bold text-slate-900 mb-3">새 회차 · 과거 공식 회차 추가 (같은 회차 입력 시 덮어쓰기)</h3>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             <div class="sm:col-span-3">
               <label for="hist-round-input" class="block text-xs font-bold text-slate-600 mb-1">회차</label>
@@ -442,7 +447,7 @@
             <button onclick="toggleBulkBox()" class="text-xs text-slate-500 hover:text-slate-800 font-semibold">닫기</button>
           </div>
           <p class="text-xs text-blue-800 leading-relaxed">
-            한 줄에 <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">회차: 번호6개 + 보너스</code> 형식(예: <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">1255: 2, 11, 18, 25, 34, 42 + 7</code>)으로 여러 줄 입력하거나, 백업해 둔 JSON 텍스트를 그대로 붙여넣으세요.
+            한 줄에 <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">회차: 번호6개 + 보너스</code> 형식(예: <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">1255: 2, 11, 18, 25, 34, 42 + 7</code>)으로 과거·최신 회차를 여러 줄 입력하거나, 백업해 둔 JSON 텍스트를 그대로 붙여넣으세요.
           </p>
           <textarea id="bulk-input-area" rows="5" class="w-full rounded-xl border border-blue-200 bg-white p-3 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none" placeholder="1255: 3, 11, 19, 24, 33, 41 + 7&#10;1256: 5, 14, 22, 29, 38, 44 + 12"></textarea>
           <div class="flex justify-end">
@@ -454,7 +459,7 @@
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 class="text-sm font-bold text-slate-900">저장된 당첨번호 목록 <span id="history-count-label" class="text-blue-600"></span></h3>
-            <span class="text-[11px] text-slate-400">브라우저(localStorage)에 자동 저장됨</span>
+            <span class="text-[11px] text-slate-400">각 기기 브라우저(localStorage)에 개인별 저장됨</span>
           </div>
           <div id="history-list-container" class="space-y-2"></div>
         </div>
@@ -500,9 +505,9 @@
 
   <script>
     // =========================================================
-    // 1. 상수 및 기본 시드 데이터 (1245~1254회 10회차 기준)
+    // 1. 상수 및 실제 공식 초기 데이터 (1245~1254회)
     // =========================================================
-    const STORAGE_KEY = 'lotto_strategy_history_v2';
+    const STORAGE_KEY = 'lotto_strategy_history_v3';
     const WINDOW_SIZE = 10;
 
     // 매주 토요일 20:45 KST 추첨 완료 시점 기준 (1254회 = 2026-12-12 20:45 KST)
@@ -510,31 +515,31 @@
     const BASE_DRAW_MS = new Date('2026-12-12T20:45:00+09:00').getTime();
     const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-    // 1245~1254회 초기 기준 데이터 (핫 16·28(4), 18·23·27·42(3) / 콜드 10개 / 2·8끝 강세 반영)
+    // 공식 1245~1254회 당첨번호 (핫 16·28(4회), 18·23·27·42(3회) / 콜드 10개 / 2·8끝 강세)
     const DEFAULT_HISTORY = [
       { round: 1254, nums: [24, 33, 36, 39, 41, 43], bonus: 23 },
-      { round: 1253, nums: [11, 22, 24, 28, 36, 42], bonus: 5 },
-      { round: 1252, nums: [2, 14, 18, 29, 33, 42], bonus: 19 },
-      { round: 1251, nums: [5, 12, 16, 23, 28, 38], bonus: 11 },
-      { round: 1250, nums: [4, 16, 19, 23, 27, 44], bonus: 32 },
-      { round: 1249, nums: [8, 9, 14, 28, 32, 40], bonus: 21 },
-      { round: 1248, nums: [1, 9, 12, 18, 28, 45], bonus: 16 },
-      { round: 1247, nums: [5, 11, 18, 21, 27, 34], bonus: 29 },
-      { round: 1246, nums: [4, 16, 20, 23, 27, 35], bonus: 11 },
-      { round: 1245, nums: [2, 6, 16, 19, 25, 42], bonus: 8 }
+      { round: 1253, nums: [6, 12, 16, 20, 32, 41], bonus: null },
+      { round: 1252, nums: [9, 19, 23, 28, 33, 44], bonus: null },
+      { round: 1251, nums: [14, 18, 19, 29, 40, 45], bonus: null },
+      { round: 1250, nums: [1, 5, 18, 23, 27, 28], bonus: null },
+      { round: 1249, nums: [2, 11, 16, 25, 34, 35], bonus: null },
+      { round: 1248, nums: [16, 18, 27, 36, 38, 42], bonus: null },
+      { round: 1247, nums: [8, 14, 21, 22, 42, 45], bonus: null },
+      { round: 1246, nums: [16, 22, 23, 24, 27, 28], bonus: null },
+      { round: 1245, nums: [4, 5, 25, 28, 32, 42], bonus: null }
     ];
 
     // 전역 상태
     const state = {
-      history: [],                  // 저장된 전체 회차 배열 [{round, nums, bonus}] (내림차순)
-      schedule: null,               // 토요일 기준 현재 회차·미입력 판별 정보
-      stats: null,                  // 최근 10회차 슬라이딩 윈도우 계산 통계
-      autoGames: [],                // 1단계 자동 2장 (최대 10게임)
-      freqList: [],                 // 빈도 집계 배열 [{num, count}]
-      selectedAutoFixed: new Set(), // 1단계 선택 고정수
-      selectedCarryFixed: new Set(),// 2단계 선택 이월수
-      semiAutoGames: [],            // 3단계 생성된 반자동 5게임
-      simRuns: 1000                 // 탭 3 시뮬레이션 횟수
+      history: [],
+      schedule: null,
+      stats: null,
+      autoGames: [],
+      freqList: [],
+      selectedAutoFixed: new Set(),
+      selectedCarryFixed: new Set(),
+      semiAutoGames: [],
+      simRuns: 1000
     };
 
     // =========================================================
@@ -559,14 +564,12 @@
       const latestStored = state.history.length ? state.history[0] : null;
       const latestStoredRound = latestStored ? latestStored.round : BASE_ROUND;
 
-      // 사용자가 추첨 직후 미리 입력한 경우까지 반영하여 목표 회차 결정
       const activeTargetRound = Math.max(calendarTargetRound, latestStoredRound + 1);
       const expectedPrevRound = activeTargetRound - 1;
 
       const hasExpectedPrev = state.history.some(item => item.round === expectedPrevRound);
       const missedCount = hasExpectedPrev ? 0 : Math.max(1, expectedPrevRound - latestStoredRound);
 
-      // 이월수 후보로 쓸 실제 기록 (직전 회차가 있으면 직전 회차, 미입력이면 저장된 최신 회차)
       const carryoverRecord =
         state.history.find(item => item.round === expectedPrevRound) ||
         latestStored ||
@@ -610,7 +613,7 @@
         if (!item || typeof item.round !== 'number' || !Array.isArray(item.nums) || item.nums.length !== 6) return;
         const cleanNums = Array.from(new Set(item.nums.map(Number).filter(n => n >= 1 && n <= 45))).sort((a, b) => a - b);
         if (cleanNums.length !== 6) return;
-        const b = Number(item.bonus);
+        const b = item.bonus != null ? Number(item.bonus) : NaN;
         const bonus = (!isNaN(b) && b >= 1 && b <= 45 && !cleanNums.includes(b)) ? b : null;
         map.set(Math.floor(item.round), { round: Math.floor(item.round), nums: cleanNums, bonus });
       });
@@ -637,7 +640,6 @@
         });
       });
 
-      // 핫 넘버 (출현 3회 이상, 부족하면 상위 4개)
       const freqArr = [];
       for (let n = 1; n <= 45; n++) {
         freqArr.push({ num: n, count: counts[n] });
@@ -649,20 +651,17 @@
       const hotMap = {};
       hotItems.forEach(x => { hotMap[x.num] = x.count; });
 
-      // 콜드 넘버 (최근 10회차 미출현)
       const coldList = [];
       for (let n = 1; n <= 45; n++) {
         if (counts[n] === 0) coldList.push(n);
       }
       const coldSet = new Set(coldList);
 
-      // 강세 / 침묵 끝수
       const endArr = [];
       for (let d = 0; d <= 9; d++) endArr.push({ digit: d, count: endingCounts[d] });
       const endDesc = [...endArr].sort((a, b) => (b.count - a.count) || (a.digit - b.digit));
       const endAsc = [...endArr].sort((a, b) => (a.count - b.count) || (a.digit - b.digit));
 
-      // 연속 회차 간 이월수 출현율 (건너뛴 회차는 분모에서 제외)
       let carryoverPairs = 0;
       let carryoverHits = 0;
       for (let i = 0; i < activeWindow.length - 1; i++) {
@@ -696,7 +695,6 @@
       state.schedule = computeScheduleState();
       state.stats = computeWindowStats();
 
-      // 기존 이월수 고정 중 현재 이월수 후보에 없는 번호는 정리
       const validCarrySet = new Set(state.schedule.carryoverRecord.nums);
       state.selectedCarryFixed.forEach(n => {
         if (!validCarrySet.has(n)) state.selectedCarryFixed.delete(n);
@@ -717,7 +715,6 @@
       const sc = state.schedule;
       const st = state.stats;
 
-      // 문서 및 메인 타이틀
       document.title = `${sc.activeTargetRound}회 로또 반자동 전략 조합기 & 시뮬레이터`;
       document.getElementById('main-title').textContent = `${sc.activeTargetRound}회 로또 반자동 전략 조합기`;
       document.getElementById('main-subtitle').textContent =
@@ -725,14 +722,12 @@
       document.getElementById('schedule-info-text').textContent =
         `⏱ 매주 토요일 20:45 추첨 기준 자동 회차 전환 · 다음 추첨 예정: ${sc.nextDrawText}`;
 
-      // 최근 10회차 윈도우 배지
       const windowBadge = document.getElementById('header-window-badge');
       windowBadge.innerHTML = `
         <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-        최근 ${st.windowCount}회차(${st.minRound}~${st.maxRound}회) 슬라이딩 윈도우 반영
+        최근 ${st.windowCount}회차(${st.minRound}~${st.maxRound}회) 공식 데이터 반영
       `;
 
-      // 직전 회차 동기화 / 미입력 상태 배지 & 경고 배너
       const syncBadge = document.getElementById('header-sync-badge');
       const banner = document.getElementById('missing-round-banner');
       const bannerText = document.getElementById('missing-round-banner-text');
@@ -761,14 +756,12 @@
         quickBtnLabel.textContent = `${sc.expectedPrevRound}회 번호 입력`;
       }
 
-      // 4칸 요약 배너
       const bonusStr = sc.carryoverRecord.bonus ? ` (+${sc.carryoverRecord.bonus})` : '';
       document.getElementById('summary-prev-label').textContent =
         `${sc.carryoverRecord.round}회 당첨번호 (이월수 후보${sc.hasExpectedPrev ? '' : ' · 미갱신'})`;
       document.getElementById('summary-prev-nums').innerHTML =
         `${sc.carryoverRecord.nums.join(', ')} <span class="text-slate-400 font-normal">${bonusStr}</span>`;
 
-      // 핫 넘버 그룹핑 출력 (예: 16·28(4회), 18·23·27·42(3회))
       const hotGroups = new Map();
       st.hotItems.forEach(item => {
         if (!hotGroups.has(item.count)) hotGroups.set(item.count, []);
@@ -779,18 +772,15 @@
         .join(', ');
       document.getElementById('summary-hot-nums').textContent = hotText || '데이터 부족';
 
-      // 콜드 넘버 출력
       const coldText = st.coldList.length ? st.coldList.join(', ') : '없음';
       document.getElementById('summary-cold-nums').textContent = coldText;
       document.getElementById('filter-cold-hint').textContent = `후보(${st.coldList.length}개): ${coldText}`;
 
-      // 강세 / 침묵 끝수 출력
       const strongStr = st.strongEndings.map(e => `${e.digit}끝(${e.count})`).join('·');
       const silentStr = st.silentEndings.map(e => `${e.digit}끝(${e.count})`).join('·');
       document.getElementById('summary-endings').innerHTML =
         `<span class="text-emerald-600">${strongStr}</span> / <span class="text-slate-500">${silentStr}</span>`;
 
-      // 2단계·3단계 동적 문구
       document.getElementById('step2-title').textContent =
         `${sc.carryoverRecord.round}회 이월수 고정 선택 & 고정수 밸런스 진단`;
       document.getElementById('step2-subtitle').textContent = st.carryoverRate !== null
@@ -804,7 +794,6 @@
       document.getElementById('semi-auto-result-title').textContent =
         `생성된 ${sc.activeTargetRound}회 추천 반자동 1장 (5게임)`;
 
-      // 탭 2 기본 입력 회차 채워두기
       const tab2RoundInput = document.getElementById('hist-round-input');
       if (tab2RoundInput && !tab2RoundInput.value) {
         tab2RoundInput.value = sc.hasExpectedPrev ? sc.activeTargetRound : sc.expectedPrevRound;
@@ -908,12 +897,15 @@
     // 7. 당첨번호 파싱 & 누적 관리 기능 (빠른 입력 모달 + 탭 2)
     // =========================================================
     function parseNumbersLine(str) {
-      // "+ 7" 또는 "보너스 7" 또는 7번째 숫자 모두 지원
-      const tokens = str.replace(/[+,\/|()보너스:]/g, ' ').trim().split(/\s+/).filter(Boolean).map(Number);
+      const cleaned = str
+        .replace(/보너스번호|보너스|당첨번호|번호/g, ' ')
+        .replace(/[+,\/|():\-]/g, ' ')
+        .trim();
+      const tokens = cleaned.split(/\s+/).filter(Boolean).map(Number);
       if (tokens.length < 6 || tokens.length > 7) {
         return { error: '숫자 6개(또는 보너스 포함 7개)를 입력해 주세요.' };
       }
-      if (tokens.some(n => isNaN(n) || n < 1 || n > 45)) {
+      if (tokens.some(n => isNaN(n) || !Number.isInteger(n) || n < 1 || n > 45)) {
         return { error: '모든 번호는 1~45 사이의 정수여야 합니다.' };
       }
       const main6 = tokens.slice(0, 6);
@@ -945,7 +937,6 @@
       saveHistory();
       recalcAllState();
 
-      // 탭 2 입력칸 다음 회차로 갱신
       const tab2RoundInput = document.getElementById('hist-round-input');
       if (tab2RoundInput) {
         tab2RoundInput.value = state.schedule.hasExpectedPrev
@@ -1010,6 +1001,18 @@
       showToast(`${roundVal}회 당첨번호가 저장되었습니다.`, 'success');
     }
 
+    function editRound(roundNum) {
+      const target = state.history.find(item => item.round === roundNum);
+      if (!target) return;
+      const roundEl = document.getElementById('hist-round-input');
+      const numsEl = document.getElementById('hist-nums-input');
+      roundEl.value = target.round;
+      numsEl.value = target.nums.join(', ') + (target.bonus ? ` + ${target.bonus}` : '');
+      roundEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      numsEl.focus();
+      showToast(`${roundNum}회 수정 모드입니다. 번호를 고친 뒤 '저장 및 반영'을 눌러주세요.`, 'info');
+    }
+
     function deleteRound(roundNum) {
       if (state.history.length <= 1) {
         showToast('최소 1개 회차 데이터는 유지되어야 합니다.', 'error');
@@ -1032,7 +1035,6 @@
         return;
       }
 
-      // 1) JSON 백업 복원 시도
       if (raw.startsWith('[') || raw.startsWith('{')) {
         try {
           const parsed = JSON.parse(raw);
@@ -1052,7 +1054,6 @@
         }
       }
 
-      // 2) 줄 단위 일괄 입력 (예: 1255: 3, 11, 19, 24, 33, 41 + 7)
       const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
       let addedCount = 0;
       for (const line of lines) {
@@ -1088,11 +1089,11 @@
     }
 
     function resetHistoryToDefault() {
-      if (!confirm('저장된 누적 기록을 초기 10회차(1245~1254회) 데이터로 되돌릴까요?')) return;
+      if (!confirm('저장된 누적 기록을 공식 초기 10회차(1245~1254회) 데이터로 되돌릴까요?')) return;
       state.history = normalizeHistory(DEFAULT_HISTORY);
       saveHistory();
       recalcAllState();
-      showToast('초기 기준 데이터(1245~1254회)로 복구되었습니다.', 'info');
+      showToast('공식 기준 데이터(1245~1254회)로 복구되었습니다.', 'info');
     }
 
     function renderHistoryTab() {
@@ -1122,9 +1123,14 @@
                 ${bonusHTML}
               </div>
             </div>
-            <button onclick="deleteRound(${item.round})" class="self-end sm:self-auto text-xs font-semibold text-slate-400 hover:text-rose-600 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition">
-              삭제
-            </button>
+            <div class="flex items-center gap-1 self-end sm:self-auto">
+              <button onclick="editRound(${item.round})" class="text-xs font-semibold text-slate-500 hover:text-blue-600 px-2.5 py-1 rounded-lg hover:bg-blue-50 transition">
+                수정
+              </button>
+              <button onclick="deleteRound(${item.round})" class="text-xs font-semibold text-slate-400 hover:text-rose-600 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition">
+                삭제
+              </button>
+            </div>
           </div>
         `;
       }).join('');
@@ -1253,7 +1259,6 @@
       renderFixedDiagnosis();
     }
 
-    // 실제 구매 번호 직접 입력 모달
     function openManualModal() {
       document.getElementById('manual-error').classList.add('hidden');
       document.getElementById('manual-modal').classList.remove('hidden');
@@ -1289,7 +1294,7 @@
 
       const parsedGames = [];
       for (let i = 0; i < lines.length; i++) {
-        const nums = lines[i].split(/[\s,\/]+/).filter(Boolean).map(Number);
+        const nums = lines[i].split(/[\s,\/\-]+/).filter(Boolean).map(Number);
         const unique = new Set(nums);
         if (nums.length !== 6 || unique.size !== 6 || nums.some(n => isNaN(n) || n < 1 || n > 45)) {
           errBox.textContent = `${i + 1}번째 줄의 형식이 올바르지 않습니다. (1~45 사이 중복 없는 숫자 6개 필요)`;
@@ -1913,7 +1918,6 @@
       recalcAllState();
       runOneClickAll();
 
-      // 페이지 열어둔 채 토요일 20:45를 넘길 때도 자동으로 회차 전환
       setInterval(() => {
         const prevTarget = state.schedule.activeTargetRound;
         const nextSchedule = computeScheduleState();
