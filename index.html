@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1255회 로또 반자동 전략 조합기 & 누적 관리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+    }
+    /* 로또 공 입체감 */
+    .lotto-ball {
+      box-shadow: inset -2px -3px 6px rgba(0, 0, 0, 0.22), inset 2px 2px 4px rgba(255, 255, 255, 0.35), 0 2px 4px rgba(15, 23, 42, 0.12);
+    }
+    /* 커스텀 슬라이더 */
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+    /* 스크롤바 최소화 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- 상단 토스트 알림 컨테이너 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 커스텀 확인 모달 (alert/confirm 대체) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="p-6">
+        <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900 mb-2">확인</h3>
+        <p id="confirm-modal-msg" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-200/70 transition">취소</button>
+        <button id="confirm-modal-ok" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 실제 구매 번호 직접 입력 모달 -->
+  <div id="manual-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">실제 구매한 자동 2장 직접 입력</h3>
+          <p class="text-xs text-slate-500 mt-0.5">복권방에서 구매한 A·B장(총 10게임)을 한 줄에 1게임씩 입력하세요.</p>
+        </div>
+        <button onclick="closeManualModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto custom-scroll space-y-4">
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-3.5 text-xs text-blue-800 leading-relaxed">
+          <strong>입력 형식:</strong> 쉼표(,), 공백 등으로 숫자 6개를 구분해 줄바꿈으로 입력하세요. (예: <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">4, 12, 19, 28, 33, 41</code>)<br/>
+          최소 1게임 ~ 최대 10게임까지 입력 가능하며, 입력된 번호의 빈도를 즉시 집계합니다.
+        </div>
+        <textarea id="manual-input-area" rows="10" class="w-full rounded-xl border border-slate-300 p-3.5 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="1, 12, 18, 25, 33, 41&#10;3, 14, 22, 28, 36, 44&#10;..."></textarea>
+        <div id="manual-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-3"></div>
+      </div>
+      <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <button onclick="fillSampleManual()" class="text-xs font-semibold text-slate-600 hover:text-blue-600 px-3 py-2 rounded-lg hover:bg-slate-200/60 transition">
+          예시 10게임 채우기
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeManualModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/70 transition">취소</button>
+          <button onclick="applyManualInput()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">적용 및 빈도 분석</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 래퍼 -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- 헤더 -->
+    <header class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div id="header-window-badge" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold mb-2">
+            <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+            1245~1254회 기본 기준 데이터 적용 중 · 회차를 추가하면 최근 10회 실시간 계산으로 자동 전환
+          </div>
+          <h1 id="header-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            1255회 로또 반자동 전략 조합기
+          </h1>
+          <p id="header-subtitle" class="text-sm text-slate-500 mt-1">
+            자동 2장 최다 빈출 추출 + 1254회 이월수 고정 + 최근 10회 슬라이딩 윈도우 정밀 필터
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="jumpToAddRound()" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-bold transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+            새 회차 당첨번호 입력
+          </button>
+          <button onclick="runOneClickAll()" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-bold shadow-md transition">
+            <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
+            원클릭 전체 시뮬레이션
+          </button>
+        </div>
+      </div>
+
+      <!-- 최근 10회차 핵심 요약 배너 (동적 갱신) -->
+      <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+          <span id="summary-prev-label" class="text-slate-400 font-semibold block mb-1">1254회 당첨번호 (이월수 후보)</span>
+          <div id="summary-prev-val" class="font-bold text-slate-800">24, 33, 36, 39, 41, 43 <span class="text-slate-400 font-normal">(+23)</span></div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+          <span id="summary-hot-label" class="text-slate-400 font-semibold block mb-1">10주 최다 출현 (핫 넘버)</span>
+          <div id="summary-hot-val" class="font-bold text-rose-600">16·28(4회), 18·23·27·42(3회)</div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+          <span id="summary-cold-label" class="text-slate-400 font-semibold block mb-1">10주 장기 미출현 (콜드)</span>
+          <div id="summary-cold-val" class="font-bold text-blue-600 leading-relaxed">3, 7, 10, 13, 15, 17, 26, 30, 31, 37</div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+          <span id="summary-ending-label" class="text-slate-400 font-semibold block mb-1">강세 끝수 / 침묵 끝수</span>
+          <div id="summary-ending-val" class="font-bold text-slate-800"><span class="text-emerald-600">2·8끝(각 9회)</span> / <span class="text-slate-500">0끝(2), 7끝(3)</span></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 탭 네비게이션 (3개 탭) -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl mb-6 max-w-3xl">
+      <button id="tab-btn-1" onclick="switchTab(1)" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-sm transition">
+        1. 1255회 반자동 조합기
+      </button>
+      <button id="tab-btn-2" onclick="switchTab(2)" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+        <span>2. 당첨번호 누적 관리</span>
+        <span id="tab-history-count" class="px-1.5 py-0.5 rounded-md bg-blue-100 text-blue-700 text-[11px] font-extrabold">1회</span>
+      </button>
+      <button id="tab-btn-3" onclick="switchTab(3)" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">
+        3. 변동성 백테스트 시뮬레이터
+      </button>
+    </div>
+
+    <!-- =========================================================
+         탭 1: 반자동 조합기 (3단계 워크플로우)
+    ========================================================== -->
+    <section id="tab-panel-1" class="space-y-6">
+
+      <!-- 1단계: 자동 2장 생성 & 최다 빈출 추출 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shrink-0">1</span>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">자동 2장(10게임) 생성 및 최다 빈출 추출</h2>
+              <p class="text-xs text-slate-500">60개 숫자에서 중복 출현이 많은 상위 숫자를 뽑아 고정수 후보로 선택합니다.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openManualModal()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition">
+              실제 구매 번호 직접 입력
+            </button>
+            <button onclick="generateAutoTwoSheets()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              자동 2장(10게임) 뽑기
+            </button>
+          </div>
+        </div>
+
+        <!-- 자동 A장 / B장 표시 -->
+        <div id="auto-sheets-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <!-- JS로 렌더링 -->
+        </div>
+
+        <!-- 최다 빈출 TOP 10 -->
+        <div class="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">60개 숫자 최다 빈출 TOP 10 <span class="text-blue-600 font-semibold">(클릭하여 고정수 선택/해제)</span></h3>
+              <p class="text-xs text-slate-500 mt-0.5">기본으로 최다 빈출 상위 2개가 자동 추천됩니다 (동률 시 32+ 고번호 우선).</p>
+            </div>
+            <span id="auto-selected-count" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-bold self-start sm:self-auto">
+              자동 고정수: 0개 선택됨
+            </span>
+          </div>
+          <div id="top-freq-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 2단계: 직전 회차 이월수 고정 선택 & 고정수 밸런스 진단 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center gap-3 mb-5">
+          <span class="w-8 h-8 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shrink-0">2</span>
+          <div>
+            <h2 id="step2-heading" class="text-lg font-bold text-slate-900">1254회 이월수 고정 선택 & 고정수 밸런스 진단</h2>
+            <p id="step2-subtext" class="text-xs text-slate-500">최근 9번 중 7번(77.8%) 이월수가 출현했습니다. 32+ 고번호 이월수 1개 고정을 권장합니다.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 이월수 선택 영역 -->
+          <div class="lg:col-span-6 bg-slate-50 rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 id="carryover-box-title" class="text-sm font-bold text-slate-900">1254회 당첨번호 (클릭하여 이월수 고정)</h3>
+                <span class="text-xs text-slate-500">권장: 1개 선택</span>
+              </div>
+              <div id="carryover-container" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 my-4">
+                <!-- JS로 렌더링 -->
+              </div>
+            </div>
+            <p id="carryover-tip" class="text-xs text-slate-500 bg-white rounded-xl p-3 border border-slate-200/70 leading-relaxed">
+              💡 <strong>기댓값 팁:</strong> 수동 구매자들은 직전 회차 번호를 기피하는 경향이 있어, <strong>32번 이상 고번호 이월수</strong>를 1개 섞으면 상위 당첨 시 배당 분할 위험을 줄일 수 있습니다.
+            </p>
+          </div>
+
+          <!-- 실시간 고정수 밸런스 진단 카드 -->
+          <div class="lg:col-span-6 bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-md">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                  <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  실시간 고정수 밸런스 진단
+                </h3>
+                <button onclick="clearAllFixed()" class="text-xs text-slate-400 hover:text-white underline transition">전체 초기화</button>
+              </div>
+
+              <!-- 선택된 고정수 공 목록 -->
+              <div id="fixed-balls-display" class="min-h-[52px] flex flex-wrap items-center gap-2 bg-slate-800/80 rounded-xl p-3 mb-4 border border-slate-700/80">
+                <!-- JS로 렌더링 -->
+              </div>
+
+              <!-- 3가지 진단 항목 -->
+              <div id="fixed-diagnosis-list" class="space-y-2.5 text-xs">
+                <!-- JS로 렌더링 -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3단계: 정밀 필터 적용 & 반자동 1장(5게임) 생성 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shrink-0">3</span>
+            <div>
+              <h2 id="step3-heading" class="text-lg font-bold text-slate-900">정밀 필터 적용 & 1255회 반자동 1장(5게임) 생성</h2>
+              <p class="text-xs text-slate-500">확정된 고정수를 잠그고, 통계적 안정 구간 필터를 통과하는 5게임을 조합합니다.</p>
+            </div>
+          </div>
+          <button id="step3-gen-btn" onclick="generateSemiAutoGames()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+            <span id="step3-gen-btn-text">1255회 반자동 5게임 생성</span>
+          </button>
+        </div>
+
+        <!-- 필터 설정 패널 -->
+        <div class="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 sm:p-5 mb-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+            <!-- 필터 1: 번호 합계 구간 -->
+            <div class="bg-white rounded-xl p-4 border border-slate-200/80">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="filter-sum-on" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                  번호 합계 안정 구간
+                </label>
+                <span id="filter-sum-label" class="text-xs font-extrabold text-blue-600">110 ~ 170</span>
+              </div>
+              <div class="space-y-2 mt-3">
+                <div class="flex items-center gap-2 text-xs text-slate-500">
+                  <span class="w-7">최소</span>
+                  <input type="range" id="filter-sum-min" min="60" max="150" value="110" oninput="syncSumSliders('min')" class="flex-1 h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-500">
+                  <span class="w-7">최대</span>
+                  <input type="range" id="filter-sum-max" min="130" max="230" value="170" oninput="syncSumSliders('max')" class="flex-1 h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+                </div>
+              </div>
+            </div>
+
+            <!-- 필터 2: 홀짝 균형 & 콜드 넘버 -->
+            <div class="bg-white rounded-xl p-4 border border-slate-200/80 flex flex-col justify-between gap-3">
+              <div>
+                <label class="text-xs font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="filter-oddeven-on" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                  홀짝 균형 필터 (4:2, 3:3, 2:4만 허용)
+                </label>
+                <p class="text-[11px] text-slate-400 mt-1 pl-6">전체 확률의 81.3%가 집중된 핵심 균형 구간</p>
+              </div>
+              <div class="pt-2.5 border-t border-slate-100">
+                <label class="text-xs font-bold text-slate-800 flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="filter-cold-on" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                  <span id="filter-cold-title">10주 미출현 콜드 넘버 1개 이상 포함</span>
+                </label>
+                <p id="filter-cold-list" class="text-[11px] text-slate-400 mt-1 pl-6 leading-relaxed">후보: 3, 7, 10, 13, 15, 17, 26, 30, 31, 37</p>
+              </div>
+            </div>
+
+            <!-- 필터 3: 동끝수 & 연속수 -->
+            <div class="bg-white rounded-xl p-4 border border-slate-200/80 space-y-3">
+              <div>
+                <label for="filter-ending" class="block text-xs font-bold text-slate-800 mb-1.5">동끝수 (같은 일의 자리) 옵션</label>
+                <select id="filter-ending" class="w-full rounded-lg border border-slate-300 text-xs font-medium p-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                  <option id="opt-ending-prefer" value="prefer" selected>1~2쌍 포함 권장 (최근 10주 90%)</option>
+                  <option value="any">제한 없음</option>
+                  <option value="none">동끝수 제외 (모두 다른 끝수)</option>
+                </select>
+              </div>
+              <div>
+                <label for="filter-consec" class="block text-xs font-bold text-slate-800 mb-1.5">연속수 옵션</label>
+                <select id="filter-consec" class="w-full rounded-lg border border-slate-300 text-xs font-medium p-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                  <option id="opt-consec-any" value="any" selected>허용 (3주 연속 미출현 구간)</option>
+                  <option value="include">연속수 1쌍 이상 포함</option>
+                  <option value="none">연속수 제외</option>
+                </select>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 필터 충족 불가 경고 박스 -->
+        <div id="filter-warning-box" class="hidden mb-5 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs text-amber-900 leading-relaxed">
+            <strong>⚠️ 조건이 너무 빡빡해 5게임을 모두 채우지 못했습니다.</strong><br/>
+            선택된 고정수 조합과 현재 필터(합계/홀짝/동끝수 등)가 충돌할 수 있습니다. 필터를 완화해 다시 시도해 보세요.
+          </div>
+          <button onclick="relaxFiltersAndGenerate()" class="shrink-0 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+            필터 자동 완화 후 다시 뽑기
+          </button>
+        </div>
+
+        <!-- 생성된 반자동 5게임 결과 -->
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <h3 id="results-heading" class="text-sm font-bold text-slate-900">생성된 1255회 추천 반자동 1장 (5게임)</h3>
+            <button id="copy-kakao-btn" onclick="copyKakaoText()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-extrabold shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"/><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z"/></svg>
+              카톡 공유용 텍스트 복사
+            </button>
+          </div>
+          <div id="semi-auto-results" class="space-y-2.5">
+            <div class="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-sm text-slate-400">
+              상단의 <strong>'반자동 5게임 생성'</strong> 또는 <strong>'원클릭 전체 시뮬레이션'</strong> 버튼을 눌러주세요.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         탭 2: 당첨번호 누적 관리 (최근 10회 슬라이딩 윈도우)
+    ========================================================== -->
+    <section id="tab-panel-2" class="hidden space-y-6">
+
+      <!-- 간편 1회차 입력 카드 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">매주 당첨번호 간편 입력</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              번호를 누적 저장해도 <strong>통계와 조합기에는 항상 최신 10회차만 자동 반영</strong>됩니다.
+            </p>
+          </div>
+          <span id="storage-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold self-start sm:self-auto">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            자동 저장 준비됨
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-slate-50 rounded-2xl border border-slate-200/80 p-4">
+          <div class="sm:col-span-2">
+            <label for="input-round-num" class="block text-xs font-bold text-slate-700 mb-1.5">회차</label>
+            <input type="number" id="input-round-num" min="1" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="1255" />
+          </div>
+          <div class="sm:col-span-6">
+            <label for="input-round-balls" class="block text-xs font-bold text-slate-700 mb-1.5">
+              당첨번호 6개 <span class="text-slate-400 font-normal">(쉼표·공백·하이픈 구분, '+ 보너스' 함께 붙여넣기 가능)</span>
+            </label>
+            <input type="text" id="input-round-balls" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="예: 3, 11, 19, 24, 33, 41 + 7" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="input-round-bonus" class="block text-xs font-bold text-slate-700 mb-1.5">보너스 <span class="text-slate-400 font-normal">(선택)</span></label>
+            <input type="number" id="input-round-bonus" min="1" max="45" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="1~45" />
+          </div>
+          <div class="sm:col-span-2">
+            <button onclick="saveSingleRound()" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+              저장하기
+            </button>
+          </div>
+        </div>
+        <div id="single-round-error" class="hidden mt-3 text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
+
+        <!-- 과거 회차 일괄 붙여넣기 토글 -->
+        <div class="mt-4 pt-4 border-t border-slate-100">
+          <button onclick="toggleBulkPanel()" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-blue-600 transition">
+            <svg id="bulk-chevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            과거 회차 여러 줄 한꺼번에 붙여넣기 (선택)
+          </button>
+          <div id="bulk-panel" class="hidden mt-3 bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-3">
+            <p class="text-xs text-slate-500 leading-relaxed">
+              한 줄에 1회차씩 입력하세요. 형식: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">1253: 1, 5, 12, 23, 34, 42 + 7</code> 또는 <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">1253 1 5 12 23 34 42</code>
+            </p>
+            <textarea id="bulk-input-area" rows="5" class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm font-mono bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="1253: 4, 11, 18, 25, 31, 42 + 9&#10;1252: 2, 14, 16, 28, 35, 44 + 12"></textarea>
+            <div id="bulk-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2.5"></div>
+            <div class="flex justify-end">
+              <button onclick="applyBulkRounds()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                일괄 등록하기
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 누적 회차 목록 & 백업/복원 바 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              누적 당첨번호 목록
+              <span id="history-list-summary" class="text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">총 1회 저장 · 최근 10회 반영</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">최신순으로 정렬되며, 상위 10개 회차만 실시간 핫/콜드/끝수/이월수 통계에 반영됩니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportHistoryJSON()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
+              JSON 백업
+            </button>
+            <label class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer">
+              JSON 복원
+              <input type="file" id="import-json-file" accept=".json" class="hidden" onchange="importHistoryJSON(event)" />
+            </label>
+            <button onclick="confirmResetHistory()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+              초기화 (1254회)
+            </button>
+          </div>
+        </div>
+
+        <div id="history-list-container" class="space-y-2.5">
+          <!-- JS로 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         탭 3: 변동성 백테스트 시뮬레이터 (내 전략 vs 순수 자동 3장)
+    ========================================================== -->
+    <section id="tab-panel-3" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">변동성 백테스트 시뮬레이터</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              동일 예산 <strong>3장(15게임 = 15,000원)</strong> 기준으로 <strong>[내 전략: 자동 2장 + 빈출·이월수 고정 반자동 1장]</strong>과 <strong>[순수 자동 3장]</strong>을 가상 추첨으로 비교합니다.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button onclick="setSimRuns(100)" id="sim-run-100" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">100회</button>
+              <button onclick="setSimRuns(1000)" id="sim-run-1000" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-600 shadow-sm transition">1,000회</button>
+              <button onclick="setSimRuns(5000)" id="sim-run-5000" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">5,000회</button>
+            </div>
+            <button onclick="runBacktest()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+              시뮬레이션 실행
+            </button>
+          </div>
+        </div>
+
+        <!-- 결과 요약 영역 -->
+        <div id="backtest-results-area" class="space-y-6">
+          <div class="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-sm text-slate-400">
+            횟수를 선택하고 <strong>'시뮬레이션 실행'</strong> 버튼을 누르면 즉시 가상 추첨 비교 결과가 표시됩니다.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="mt-8 text-center text-xs text-slate-400 pb-6">
+      본 시뮬레이터는 최근 10회차 슬라이딩 윈도우 통계와 게임이론(기댓값·변동성)을 기반으로 한 전략 연구 도구입니다. 건전한 소액 복권 문화를 지향합니다.
+    </footer>
+  </div>
+
+  <!-- Firebase & 앱 로직 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================
+    // 1. 초기 시드 & 기본 기준 데이터 (1245~1254회)
+    // =========================================================
+    const INITIAL_SEED = [
+      { round: 1254, numbers: [24, 33, 36, 39, 41, 43], bonus: 23 }
+    ];
+
+    const BASELINE_1254_METRICS = {
+      isBaseline: true,
+      windowRounds: 10,
+      latestRound: 1254,
+      targetRound: 1255,
+      oldestActiveRound: 1245,
+      carryoverCandidates: [24, 33, 36, 39, 41, 43],
+      latestBonus: 23,
+      hotNumbers: { 16: 4, 28: 4, 18: 3, 23: 3, 27: 3, 42: 3 },
+      hotSummaryText: '16·28(4회), 18·23·27·42(3회)',
+      coldNumbers: new Set([3, 7, 10, 13, 15, 17, 26, 30, 31, 37]),
+      strongEndingText: '2·8끝(각 9회)',
+      silentEndingText: '0끝(2), 7끝(3)',
+      carryoverRateText: '최근 9번 중 7번(77.8%) 이월수가 출현했습니다.',
+      sameEndingOptionText: '1~2쌍 포함 권장 (최근 10주 90%)',
+      consecOptionText: '허용 (3주 연속 미출현 구간)'
+    };
+
+    const WINDOW_LIMIT = 10;
+
+    // 앱 전역 상태
+    const state = {
+      history: JSON.parse(JSON.stringify(INITIAL_SEED)),
+      metrics: null,
+      autoGames: [],
+      freqList: [],
+      selectedAutoFixed: new Set(),
+      selectedCarryFixed: new Set(),
+      semiAutoGames: [],
+      simRuns: 1000,
+      confirmAction: null
+    };
+
+    // Firebase 상태
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let firebaseReady = false;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'lotto-strategy-app';
+
+    // =========================================================
+    // 2. Firebase 초기화 & 동기화 (Rule 1, 2, 3 준수)
+    // =========================================================
+    async function initStorage() {
+      const badge = document.getElementById('storage-status-badge');
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          // Rule 3: Auth before any Firestore query
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          currentUser = auth.currentUser;
+          if (!currentUser) return;
+
+          firebaseReady = true;
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 클라우드 자동 저장 연결됨`;
+
+          // Rule 1 & 2: Strict user path, simple collection query, sort in JS memory
+          const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'lotto_rounds');
+          onSnapshot(colRef, (snapshot) => {
+            if (snapshot.empty) {
+              // 최초 접속 시 1254회 시드 저장
+              saveRoundToCloud(INITIAL_SEED[0]);
+              return;
+            }
+            const loaded = [];
+            snapshot.forEach(d => {
+              const data = d.data();
+              if (data && typeof data.round === 'number' && Array.isArray(data.numbers)) {
+                loaded.push({
+                  round: data.round,
+                  numbers: [...data.numbers].sort((a, b) => a - b),
+                  bonus: typeof data.bonus === 'number' ? data.bonus : null
+                });
+              }
+            });
+            if (loaded.length > 0) {
+              state.history = loaded.sort((a, b) => b.round - a.round);
+              onHistoryChanged(false);
+            }
+          }, (error) => {
+            console.error('Firestore snapshot error:', error);
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 오프라인 모드 (JSON 백업 권장)`;
+          });
+        } else {
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> 세션 모드 (JSON 백업 지원)`;
+        }
+      } catch (err) {
+        console.error('Storage init error:', err);
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 세션 모드 (JSON 백업 지원)`;
+      }
+    }
+
+    async function saveRoundToCloud(record) {
+      if (!firebaseReady || !currentUser || !db) return;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'lotto_rounds', String(record.round));
+        await setDoc(docRef, {
+          round: record.round,
+          numbers: record.numbers,
+          bonus: record.bonus ?? null
+        });
+      } catch (err) {
+        console.error('Cloud save error:', err);
+      }
+    }
+
+    async function deleteRoundFromCloud(roundNum) {
+      if (!firebaseReady || !currentUser || !db) return;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'lotto_rounds', String(roundNum));
+        await deleteDoc(docRef);
+      } catch (err) {
+        console.error('Cloud delete error:', err);
+      }
+    }
+
+    // =========================================================
+    // 3. 최근 10회차 슬라이딩 윈도우 통계 계산 엔진
+    // =========================================================
+    function computeRollingMetrics() {
+      const sorted = [...state.history].sort((a, b) => b.round - a.round);
+      state.history = sorted;
+
+      // 초기 1회차(1254회)만 있는 경우 기존 1245~1254회 기본 기준 데이터 적용
+      if (sorted.length === 1 && sorted[0].round === 1254) {
+        state.metrics = { ...BASELINE_1254_METRICS };
+        return state.metrics;
+      }
+
+      // 엄격히 최신 10회차만 추출 (11회차 이전은 보관 전용)
+      const activeWindow = sorted.slice(0, WINDOW_LIMIT);
+      const latest = activeWindow[0];
+      const oldest = activeWindow[activeWindow.length - 1];
+      const winLen = activeWindow.length;
+
+      // 1) 번호별 출현 빈도 (1~45)
+      const counts = new Int32Array(46);
+      const endingCounts = new Int32Array(10);
+      let sameEndingRounds = 0;
+
+      activeWindow.forEach(item => {
+        const endMap = {};
+        item.numbers.forEach(n => {
+          counts[n]++;
+          const d = n % 10;
+          endingCounts[d]++;
+          endMap[d] = (endMap[d] || 0) + 1;
+        });
+        if (Object.values(endMap).some(c => c >= 2)) sameEndingRounds++;
+      });
+
+      // 2) 핫 넘버 (2회 이상 출현 상위 6개) & 콜드 넘버 (0회 출현)
+      const freqArr = [];
+      const coldSet = new Set();
+      for (let n = 1; n <= 45; n++) {
+        if (counts[n] === 0) coldSet.add(n);
+        else freqArr.push({ num: n, count: counts[n] });
+      }
+      freqArr.sort((a, b) => b.count - a.count || a.num - b.num);
+
+      const hotObj = {};
+      const topHot = freqArr.filter(x => x.count >= 2).slice(0, 6);
+      topHot.forEach(x => { hotObj[x.num] = x.count; });
+
+      // 핫 넘버 요약 텍스트 생성
+      let hotSummaryText = '2회 이상 출현 번호 없음';
+      if (topHot.length > 0) {
+        const grouped = {};
+        topHot.forEach(x => {
+          if (!grouped[x.count]) grouped[x.count] = [];
+          grouped[x.count].push(x.num);
+        });
+        hotSummaryText = Object.keys(grouped)
+          .sort((a, b) => Number(b) - Number(a))
+          .map(cnt => `${grouped[cnt].join('·')}(${cnt}회)`)
+          .join(', ');
+      }
+
+      // 3) 강세 끝수 / 침묵 끝수
+      const endArr = [];
+      for (let d = 0; d <= 9; d++) endArr.push({ digit: d, count: endingCounts[d] });
+      const strongEnds = [...endArr].sort((a, b) => b.count - a.count || a.digit - b.digit).slice(0, 2);
+      const silentEnds = [...endArr].sort((a, b) => a.count - b.count || a.digit - b.digit).slice(0, 2);
+
+      const strongEndingText = strongEnds.map(e => `${e.digit}끝(${e.count})`).join('·');
+      const silentEndingText = silentEnds.map(e => `${e.digit}끝(${e.count})`).join(', ');
+
+      // 4) 이월수 출현율 (연속된 회차 쌍 비교)
+      let pairCount = 0;
+      let carryHits = 0;
+      for (let i = 0; i < activeWindow.length - 1; i++) {
+        pairCount++;
+        const prevSet = new Set(activeWindow[i + 1].numbers);
+        if (activeWindow[i].numbers.some(n => prevSet.has(n))) carryHits++;
+      }
+      const carryPct = pairCount > 0 ? ((carryHits / pairCount) * 100).toFixed(1) : '0.0';
+      const carryoverRateText = pairCount > 0
+        ? `최근 ${pairCount}번 중 ${carryHits}번(${carryPct}%) 이월수가 출현했습니다.`
+        : `직전 회차(${latest.round}회) 당첨번호에서 32+ 고번호 이월수 1개 고정을 권장합니다.`;
+
+      // 5) 동끝수 출현율 & 연속수 미출현 주수
+      const sameEndPct = Math.round((sameEndingRounds / winLen) * 100);
+      let consecMissing = 0;
+      for (let i = 0; i < activeWindow.length; i++) {
+        const nums = activeWindow[i].numbers;
+        let hasConsec = false;
+        for (let j = 0; j < nums.length - 1; j++) {
+          if (nums[j + 1] - nums[j] === 1) { hasConsec = true; break; }
+        }
+        if (hasConsec) break;
+        consecMissing++;
+      }
+
+      state.metrics = {
+        isBaseline: false,
+        windowRounds: winLen,
+        latestRound: latest.round,
+        targetRound: latest.round + 1,
+        oldestActiveRound: oldest.round,
+        carryoverCandidates: [...latest.numbers],
+        latestBonus: latest.bonus,
+        hotNumbers: hotObj,
+        hotSummaryText,
+        coldNumbers: coldSet,
+        strongEndingText,
+        silentEndingText,
+        carryoverRateText,
+        sameEndingOptionText: `1~2쌍 포함 권장 (최근 ${winLen}주 ${sameEndPct}%)`,
+        consecOptionText: consecMissing > 0 ? `허용 (${consecMissing}주 연속 미출현 구간)` : `허용 (직전 회차 연속수 출현)`
+      };
+      return state.metrics;
+    }
+
+    function onHistoryChanged(regenerateCarry = true) {
+      const m = computeRollingMetrics();
+
+      // 페이지 타이틀 및 헤더 동적 갱신
+      document.title = `${m.targetRound}회 로또 반자동 전략 조합기 & 누적 관리`;
+      document.getElementById('header-title').textContent = `${m.targetRound}회 로또 반자동 전략 조합기`;
+      document.getElementById('header-subtitle').textContent =
+        `자동 2장 최다 빈출 추출 + ${m.latestRound}회 이월수 고정 + 최근 ${m.windowRounds}회 슬라이딩 윈도우 정밀 필터`;
+
+      const badgeEl = document.getElementById('header-window-badge');
+      if (m.isBaseline) {
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span> 1245~1254회 기본 기준 데이터 적용 중 · 회차를 추가하면 최근 10회 실시간 계산으로 자동 전환`;
+      } else {
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> 최근 ${m.windowRounds}회차(${m.oldestActiveRound}~${m.latestRound}회) 기준 분석 · 총 ${state.history.length}회 누적`;
+      }
+
+      // 탭 1, 2 라벨 갱신
+      document.getElementById('tab-btn-1').textContent = `1. ${m.targetRound}회 반자동 조합기`;
+      document.getElementById('tab-history-count').textContent = `${state.history.length}회`;
+
+      // 요약 배너 4카드 갱신
+      document.getElementById('summary-prev-label').textContent = `${m.latestRound}회 당첨번호 (이월수 후보)`;
+      const bonusStr = m.latestBonus ? ` <span class="text-slate-400 font-normal">(+${m.latestBonus})</span>` : '';
+      document.getElementById('summary-prev-val').innerHTML = `${m.carryoverCandidates.join(', ')}${bonusStr}`;
+
+      document.getElementById('summary-hot-label').textContent = `최근 ${m.windowRounds}주 최다 출현 (핫 넘버)`;
+      document.getElementById('summary-hot-val').textContent = m.hotSummaryText;
+
+      const coldArr = Array.from(m.coldNumbers).sort((a, b) => a - b);
+      document.getElementById('summary-cold-label').textContent = `최근 ${m.windowRounds}주 미출현 (콜드 ${coldArr.length}개)`;
+      document.getElementById('summary-cold-val').textContent = coldArr.length > 0
+        ? (coldArr.length > 14 ? `${coldArr.slice(0, 14).join(', ')} 외 ${coldArr.length - 14}개` : coldArr.join(', '))
+        : '없음 (전 번호 출현)';
+
+      document.getElementById('summary-ending-val').innerHTML =
+        `<span class="text-emerald-600">${m.strongEndingText}</span> / <span class="text-slate-500">${m.silentEndingText}</span>`;
+
+      // 2단계 & 3단계 라벨 갱신
+      document.getElementById('step2-heading').textContent = `${m.latestRound}회 이월수 고정 선택 & 고정수 밸런스 진단`;
+      document.getElementById('step2-subtext').textContent = `${m.carryoverRateText} 32+ 고번호 이월수 1개 고정을 권장합니다.`;
+      document.getElementById('carryover-box-title').textContent = `${m.latestRound}회 당첨번호 (클릭하여 이월수 고정)`;
+
+      document.getElementById('step3-heading').textContent = `정밀 필터 적용 & ${m.targetRound}회 반자동 1장(5게임) 생성`;
+      document.getElementById('step3-gen-btn-text').textContent = `${m.targetRound}회 반자동 5게임 생성`;
+      document.getElementById('results-heading').textContent = `생성된 ${m.targetRound}회 추천 반자동 1장 (5게임)`;
+
+      document.getElementById('filter-cold-title').textContent = `최근 ${m.windowRounds}주 미출현 콜드 넘버 1개 이상 포함`;
+      document.getElementById('filter-cold-list').textContent = coldArr.length > 0
+        ? `후보(${coldArr.length}개): ${coldArr.slice(0, 15).join(', ')}${coldArr.length > 15 ? ' ...' : ''}`
+        : '현재 미출현 콜드 넘버 없음';
+
+      document.getElementById('opt-ending-prefer').textContent = m.sameEndingOptionText;
+      document.getElementById('opt-consec-any').textContent = m.consecOptionText;
+
+      // 탭 2 입력창 다음 회차 자동 채움
+      const roundInput = document.getElementById('input-round-num');
+      if (!roundInput.value || Number(roundInput.value) <= m.latestRound) {
+        roundInput.value = m.targetRound;
+      }
+
+      // 기존 이월수 선택이 새 직전 회차에 없으면 정리
+      if (regenerateCarry) {
+        const validSet = new Set(m.carryoverCandidates);
+        for (const n of Array.from(state.selectedCarryFixed)) {
+          if (!validSet.has(n)) state.selectedCarryFixed.delete(n);
+        }
+      }
+
+      renderHistoryList();
+      if (state.autoGames.length > 0) {
+        renderTopFreq();
+        renderCarryoverSection();
+        renderFixedDiagnosis();
+      }
+    }
+
+    // =========================================================
+    // 4. 유틸리티 함수
+    // =========================================================
+    function getBallColorClass(n) {
+      if (n <= 10) return 'bg-amber-400 text-slate-900';
+      if (n <= 20) return 'bg-blue-500 text-white';
+      if (n <= 30) return 'bg-rose-500 text-white';
+      if (n <= 40) return 'bg-slate-500 text-white';
+      return 'bg-emerald-500 text-white';
+    }
+
+    function renderBallHTML(n, size = 'md', isLocked = false) {
+      const sizeClasses = {
+        sm: 'w-7 h-7 text-xs',
+        md: 'w-9 h-9 text-sm',
+        lg: 'w-11 h-11 text-base'
+      }[size] || 'w-9 h-9 text-sm';
+
+      const lockRing = isLocked ? 'ring-2 ring-offset-2 ring-slate-900 relative' : '';
+      const lockBadge = isLocked
+        ? `<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900 text-amber-400 flex items-center justify-center text-[9px] shadow" title="고정수">🔒</span>`
+        : '';
+
+      return `<span class="lotto-ball inline-flex items-center justify-center rounded-full font-extrabold shrink-0 select-none ${sizeClasses} ${getBallColorClass(n)} ${lockRing}">${n}${lockBadge}</span>`;
+    }
+
+    function generateRandomGame() {
+      const set = new Set();
+      while (set.size < 6) {
+        set.add(Math.floor(Math.random() * 45) + 1);
+      }
+      return Array.from(set).sort((a, b) => a - b);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-slate-900 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-blue-600 text-white';
+      el.className = `${bg} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold pointer-events-auto transform transition-all duration-300 translate-y-[-10px] opacity-0`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-[-10px]', 'opacity-0');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-[-10px]');
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function openConfirmModal(title, msg, onOk) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-msg').textContent = msg;
+      state.confirmAction = onOk;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.confirmAction = null;
+    }
+
+    document.getElementById('confirm-modal-ok').addEventListener('click', () => {
+      if (typeof state.confirmAction === 'function') state.confirmAction();
+      closeConfirmModal();
+    });
+
+    // =========================================================
+    // 5. 탭 전환 & 빠른 이동
+    // =========================================================
+    function switchTab(tabNum) {
+      [1, 2, 3].forEach(i => {
+        const panel = document.getElementById(`tab-panel-${i}`);
+        const btn = document.getElementById(`tab-btn-${i}`);
+        if (i === tabNum) {
+          panel.classList.remove('hidden');
+          btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'hover:text-slate-900');
+        } else {
+          panel.classList.add('hidden');
+          btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('text-slate-600', 'hover:text-slate-900');
+        }
+      });
+    }
+
+    function jumpToAddRound() {
+      switchTab(2);
+      const input = document.getElementById('input-round-balls');
+      if (input) {
+        input.focus();
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    // =========================================================
+    // 6. 탭 2: 당첨번호 누적 관리 기능
+    // =========================================================
+    function parseBallString(rawBalls, rawBonus) {
+      let mainPart = rawBalls.trim();
+      let bonusVal = rawBonus !== '' && rawBonus !== null && rawBonus !== undefined ? Number(rawBonus) : null;
+
+      // '+ 23' 형태가 포함된 경우 자동 분리
+      if (mainPart.includes('+')) {
+        const parts = mainPart.split('+');
+        mainPart = parts[0].trim();
+        if (bonusVal === null && parts[1]) {
+          const bMatch = parts[1].trim().match(/\d+/);
+          if (bMatch) bonusVal = Number(bMatch[0]);
+        }
+      }
+
+      const nums = mainPart.split(/[\s,\/\-]+/).filter(Boolean).map(Number);
+      const unique = new Set(nums);
+      if (nums.length !== 6 || unique.size !== 6 || nums.some(n => isNaN(n) || n < 1 || n > 45)) {
+        return { error: '당첨번호는 1~45 사이 중복 없는 숫자 6개여야 합니다.' };
+      }
+      if (bonusVal !== null) {
+        if (isNaN(bonusVal) || bonusVal < 1 || bonusVal > 45) {
+          return { error: '보너스 번호는 1~45 사이의 숫자여야 합니다.' };
+        }
+        if (unique.has(bonusVal)) {
+          return { error: '보너스 번호는 당첨번호 6개와 중복될 수 없습니다.' };
+        }
+      }
+      return { numbers: Array.from(unique).sort((a, b) => a - b), bonus: bonusVal };
+    }
+
+    function upsertRoundRecord(record) {
+      const idx = state.history.findIndex(r => r.round === record.round);
+      if (idx >= 0) {
+        state.history[idx] = record;
+      } else {
+        state.history.push(record);
+      }
+      saveRoundToCloud(record);
+    }
+
+    function saveSingleRound() {
+      const roundVal = Number(document.getElementById('input-round-num').value);
+      const rawBalls = document.getElementById('input-round-balls').value;
+      const rawBonus = document.getElementById('input-round-bonus').value.trim();
+      const errBox = document.getElementById('single-round-error');
+      errBox.classList.add('hidden');
+
+      if (!roundVal || roundVal < 1 || !Number.isInteger(roundVal)) {
+        errBox.textContent = '올바른 회차 번호(1 이상의 정수)를 입력해 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const parsed = parseBallString(rawBalls, rawBonus);
+      if (parsed.error) {
+        errBox.textContent = parsed.error;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const newRecord = { round: roundVal, numbers: parsed.numbers, bonus: parsed.bonus };
+      const exists = state.history.some(r => r.round === roundVal);
+
+      const doSave = () => {
+        upsertRoundRecord(newRecord);
+        document.getElementById('input-round-balls').value = '';
+        document.getElementById('input-round-bonus').value = '';
+        onHistoryChanged(true);
+        document.getElementById('input-round-num').value = state.metrics.targetRound;
+        showToast(`${roundVal}회 당첨번호가 저장되었습니다. (최근 ${state.metrics.windowRounds}회차 반영)`, 'success');
+      };
+
+      if (exists) {
+        openConfirmModal(
+          `${roundVal}회차 덮어쓰기`,
+          `이미 저장된 ${roundVal}회차 기록이 있습니다. 입력하신 새 번호로 덮어쓸까요?`,
+          doSave
+        );
+      } else {
+        doSave();
+      }
+    }
+
+    function toggleBulkPanel() {
+      const panel = document.getElementById('bulk-panel');
+      const chev = document.getElementById('bulk-chevron');
+      panel.classList.toggle('hidden');
+      chev.classList.toggle('rotate-180');
+    }
+
+    function applyBulkRounds() {
+      const raw = document.getElementById('bulk-input-area').value.trim();
+      const errBox = document.getElementById('bulk-error');
+      errBox.classList.add('hidden');
+
+      if (!raw) {
+        errBox.textContent = '붙여넣을 회차 데이터를 입력해 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const parsedList = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        // 회차 추출: 맨 앞 숫자 (예: "1253: ..." 또는 "1253회 ..." 또는 "1253 1 2 3 4 5 6")
+        const match = line.match(/^(\d+)\s*(?:회|:|-)?\s+(.+)$/);
+        if (!match) {
+          errBox.textContent = `${i + 1}번째 줄 형식을 인식할 수 없습니다. (예: 1253: 1, 5, 12, 23, 34, 42 + 7)`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const roundNum = Number(match[1]);
+        const parsed = parseBallString(match[2], '');
+        if (parsed.error) {
+          errBox.textContent = `${i + 1}번째 줄(${roundNum}회): ${parsed.error}`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        parsedList.push({ round: roundNum, numbers: parsed.numbers, bonus: parsed.bonus });
+      }
+
+      parsedList.forEach(rec => upsertRoundRecord(rec));
+      document.getElementById('bulk-input-area').value = '';
+      onHistoryChanged(true);
+      showToast(`${parsedList.length}개 회차가 일괄 등록되었습니다! (최신 10회차 자동 반영)`, 'success');
+    }
+
+    function editHistoryRound(roundNum) {
+      const rec = state.history.find(r => r.round === roundNum);
+      if (!rec) return;
+      document.getElementById('input-round-num').value = rec.round;
+      document.getElementById('input-round-balls').value = rec.numbers.join(', ');
+      document.getElementById('input-round-bonus').value = rec.bonus ?? '';
+      document.getElementById('input-round-balls').focus();
+      showToast(`${roundNum}회차 정보를 입력칸에 불러왔습니다. 수정 후 저장하세요.`, 'info');
+    }
+
+    function deleteHistoryRound(roundNum) {
+      if (state.history.length <= 1) {
+        showToast('최소 1개 회차는 남겨두어야 합니다.', 'error');
+        return;
+      }
+      openConfirmModal(
+        `${roundNum}회차 삭제`,
+        `${roundNum}회차 당첨번호 기록을 삭제할까요? 삭제 시 최근 10회 통계가 즉시 재계산됩니다.`,
+        () => {
+          state.history = state.history.filter(r => r.round !== roundNum);
+          deleteRoundFromCloud(roundNum);
+          onHistoryChanged(true);
+          showToast(`${roundNum}회차 기록이 삭제되었습니다.`, 'info');
+        }
+      );
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('history-list-container');
+      const summaryEl = document.getElementById('history-list-summary');
+      const total = state.history.length;
+      const activeCount = Math.min(total, WINDOW_LIMIT);
+
+      summaryEl.textContent = `총 ${total}회 저장 · 최근 ${activeCount}회 반영`;
+
+      let html = '';
+      state.history.forEach((item, idx) => {
+        const isActive = idx < WINDOW_LIMIT;
+
+        // 11번째 항목(인덱스 10) 직전에 구분선 삽입
+        if (idx === WINDOW_LIMIT) {
+          html += `
+            <div class="flex items-center gap-3 py-2">
+              <div class="flex-1 h-px bg-slate-200"></div>
+              <span class="text-[11px] font-bold text-slate-400 bg-slate-100 px-3 py-1 rounded-full">
+                ▼ 아래부터는 11회차 이전 보관 목록 — 통계에 반영되지 않음
+              </span>
+              <div class="flex-1 h-px bg-slate-200"></div>
+            </div>
+          `;
+        }
+
+        const cardCls = isActive
+          ? 'bg-white border-blue-200/80 hover:border-blue-300 shadow-xs'
+          : 'bg-slate-50/70 border-slate-200/60 opacity-65 hover:opacity-90';
+
+        const statusBadge = isActive
+          ? `<span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold">분석 반영 (최근 10회)</span>`
+          : `<span class="px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-500 text-[10px] font-bold">보관 전용 (미반영)</span>`;
+
+        const bonusHTML = item.bonus
+          ? `<span class="text-slate-400 font-bold text-xs mx-0.5">+</span>${renderBallHTML(item.bonus, 'sm', false)}`
+          : '';
+
+        html += `
+          <div class="rounded-2xl border p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 transition ${cardCls}">
+            <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <div class="flex items-center gap-2 min-w-[110px]">
+                <span class="text-sm font-extrabold text-slate-900">${item.round}회</span>
+                ${idx === 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">최신</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${item.numbers.map(n => renderBallHTML(n, 'sm', false)).join('')}
+                ${bonusHTML}
+              </div>
+            </div>
+            <div class="flex items-center justify-between md:justify-end gap-2.5">
+              ${statusBadge}
+              <div class="flex items-center gap-1">
+                <button onclick="editHistoryRound(${item.round})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">수정</button>
+                <button onclick="deleteHistoryRound(${item.round})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">삭제</button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function exportHistoryJSON() {
+      const dataStr = JSON.stringify(state.history, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lotto_history_${state.metrics.latestRound}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('누적 당첨번호 JSON 백업 파일이 다운로드되었습니다.', 'success');
+    }
+
+    function importHistoryJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed) || parsed.length === 0) {
+            showToast('유효한 JSON 배열 형식이 아닙니다.', 'error');
+            return;
+          }
+          let validCount = 0;
+          parsed.forEach(item => {
+            if (item && typeof item.round === 'number' && Array.isArray(item.numbers) && item.numbers.length === 6) {
+              const rec = {
+                round: item.round,
+                numbers: [...item.numbers].map(Number).sort((a, b) => a - b),
+                bonus: typeof item.bonus === 'number' ? item.bonus : null
+              };
+              upsertRoundRecord(rec);
+              validCount++;
+            }
+          });
+          if (validCount > 0) {
+            onHistoryChanged(true);
+            showToast(`${validCount}개 회차 데이터를 성공적으로 복원했습니다.`, 'success');
+          } else {
+            showToast('복원할 수 있는 유효한 회차 데이터가 없습니다.', 'error');
+          }
+        } catch (err) {
+          showToast('JSON 파일을 읽는 중 오류가 발생했습니다.', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmResetHistory() {
+      openConfirmModal(
+        '누적 기록 초기화',
+        '저장된 모든 회차 기록을 지우고 초기 기준 데이터(1254회)로 되돌릴까요?',
+        () => {
+          const oldRounds = state.history.map(r => r.round);
+          oldRounds.forEach(rn => {
+            if (rn !== 1254) deleteRoundFromCloud(rn);
+          });
+          state.history = JSON.parse(JSON.stringify(INITIAL_SEED));
+          saveRoundToCloud(INITIAL_SEED[0]);
+          onHistoryChanged(true);
+          showToast('초기 데이터(1254회)로 리셋되었습니다.', 'info');
+        }
+      );
+    }
+
+    // =========================================================
+    // 7. 탭 1 - 1단계: 자동 2장 생성 & 빈도 분석
+    // =========================================================
+    function generateAutoTwoSheets() {
+      const games = [];
+      for (let i = 0; i < 10; i++) {
+        games.push(generateRandomGame());
+      }
+      setAutoGamesAndAnalyze(games);
+      showToast('자동 2장(10게임)을 새로 뽑고 빈도를 집계했습니다.', 'info');
+    }
+
+    function setAutoGamesAndAnalyze(games) {
+      state.autoGames = games;
+      const counts = new Map();
+      games.forEach(g => g.forEach(n => counts.set(n, (counts.get(n) || 0) + 1)));
+
+      state.freqList = Array.from(counts.entries())
+        .map(([num, count]) => ({ num, count }))
+        .sort((a, b) => {
+          if (b.count !== a.count) return b.count - a.count;
+          const aHigh = a.num >= 32 ? 1 : 0;
+          const bHigh = b.num >= 32 ? 1 : 0;
+          if (bHigh !== aHigh) return bHigh - aHigh;
+          return b.num - a.num;
+        });
+
+      state.selectedAutoFixed.clear();
+      state.freqList.slice(0, 2).forEach(item => state.selectedAutoFixed.add(item.num));
+
+      renderAutoSheets();
+      renderTopFreq();
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+    }
+
+    function renderAutoSheets() {
+      const container = document.getElementById('auto-sheets-container');
+      const sheetA = state.autoGames.slice(0, 5);
+      const sheetB = state.autoGames.slice(5, 10);
+      const labels = ['A', 'B', 'C', 'D', 'E'];
+
+      const buildCard = (title, games, badgeColor) => {
+        const rows = games.length
+          ? games.map((g, idx) => `
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
+              <span class="text-xs font-bold text-slate-400 w-6">${labels[idx]}</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${g.map(n => renderBallHTML(n, 'sm', state.selectedAutoFixed.has(n))).join('')}
+              </div>
+            </div>
+          `).join('')
+          : `<div class="py-6 text-center text-xs text-slate-400">입력된 게임 없음</div>`;
+
+        return `
+          <div class="bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-extrabold ${badgeColor} px-2.5 py-1 rounded-lg">${title}</span>
+              <span class="text-[11px] text-slate-400 font-medium">${games.length}게임</span>
+            </div>
+            <div>${rows}</div>
+          </div>
+        `;
+      };
+
+      container.innerHTML =
+        buildCard('자동 A장 (1~5게임)', sheetA, 'bg-blue-100 text-blue-800') +
+        buildCard('자동 B장 (6~10게임)', sheetB, 'bg-indigo-100 text-indigo-800');
+    }
+
+    function renderTopFreq() {
+      const container = document.getElementById('top-freq-container');
+      const top10 = state.freqList.slice(0, 10);
+      const maxCount = top10.length ? top10[0].count : 1;
+      const m = state.metrics;
+
+      document.getElementById('auto-selected-count').textContent = `자동 고정수: ${state.selectedAutoFixed.size}개 선택됨`;
+
+      container.innerHTML = top10.map((item, idx) => {
+        const isSelected = state.selectedAutoFixed.has(item.num);
+        const pct = Math.round((item.count / maxCount) * 100);
+        const badges = [];
+        if (item.num >= 32) badges.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">32+ 고번호</span>`);
+        if (m.coldNumbers.has(item.num)) badges.push(`<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">미출현 콜드</span>`);
+        if (m.hotNumbers[item.num]) badges.push(`<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">핫 넘버</span>`);
+
+        return `
+          <button onclick="toggleAutoFixed(${item.num})" class="w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${isSelected ? 'bg-blue-50/90 border-blue-500 ring-1 ring-blue-500 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-xs font-extrabold text-slate-400 w-4 text-center">${idx + 1}</span>
+              ${renderBallHTML(item.num, 'md', isSelected)}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-extrabold text-slate-800">${item.count}회 출현</span>
+                  ${badges.join('')}
+                </div>
+                <div class="w-28 sm:w-36 h-1.5 bg-slate-100 rounded-full mt-1.5 overflow-hidden">
+                  <div class="h-full ${isSelected ? 'bg-blue-600' : 'bg-slate-400'} rounded-full" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            </div>
+            <span class="text-xs font-bold shrink-0 px-2 py-1 rounded-lg ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}">
+              ${isSelected ? '선택됨' : '선택'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleAutoFixed(num) {
+      if (state.selectedAutoFixed.has(num)) {
+        state.selectedAutoFixed.delete(num);
+      } else {
+        const totalFixed = getAllFixedNumbers().length;
+        if (totalFixed >= 5) {
+          showToast('고정수는 최대 5개까지만 선택할 수 있습니다.', 'error');
+          return;
+        }
+        state.selectedAutoFixed.add(num);
+      }
+      renderAutoSheets();
+      renderTopFreq();
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+    }
+
+    // 직접 입력 모달 제어
+    function openManualModal() {
+      document.getElementById('manual-error').classList.add('hidden');
+      document.getElementById('manual-modal').classList.remove('hidden');
+      document.getElementById('manual-modal').classList.add('flex');
+    }
+
+    function closeManualModal() {
+      document.getElementById('manual-modal').classList.add('hidden');
+      document.getElementById('manual-modal').classList.remove('flex');
+    }
+
+    function fillSampleManual() {
+      const lines = [];
+      for (let i = 0; i < 10; i++) {
+        lines.push(generateRandomGame().join(', '));
+      }
+      document.getElementById('manual-input-area').value = lines.join('\n');
+    }
+
+    function applyManualInput() {
+      const raw = document.getElementById('manual-input-area').value.trim();
+      const errBox = document.getElementById('manual-error');
+      if (!raw) {
+        errBox.textContent = '번호를 한 줄 이상 입력해 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      if (lines.length > 10) {
+        errBox.textContent = '최대 10게임(2장)까지만 입력할 수 있습니다.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const parsedGames = [];
+      for (let i = 0; i < lines.length; i++) {
+        const nums = lines[i].split(/[\s,\/]+/).filter(Boolean).map(Number);
+        const unique = new Set(nums);
+        if (nums.length !== 6 || unique.size !== 6 || nums.some(n => isNaN(n) || n < 1 || n > 45)) {
+          errBox.textContent = `${i + 1}번째 줄의 형식이 올바르지 않습니다. (1~45 사이 중복 없는 숫자 6개 필요)`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        parsedGames.push(Array.from(unique).sort((a, b) => a - b));
+      }
+
+      closeManualModal();
+      setAutoGamesAndAnalyze(parsedGames);
+      showToast(`입력하신 ${parsedGames.length}게임의 빈도를 분석했습니다.`, 'success');
+    }
+
+    // =========================================================
+    // 8. 탭 1 - 2단계: 이월수 고정 선택 & 실시간 밸런스 진단
+    // =========================================================
+    function getAllFixedNumbers() {
+      const combined = new Set([...state.selectedAutoFixed, ...state.selectedCarryFixed]);
+      return Array.from(combined).sort((a, b) => a - b);
+    }
+
+    function renderCarryoverSection() {
+      const container = document.getElementById('carryover-container');
+      const candidates = state.metrics.carryoverCandidates;
+      container.innerHTML = candidates.map(num => {
+        const isCarrySelected = state.selectedCarryFixed.has(num);
+        const isAutoSelected = state.selectedAutoFixed.has(num);
+        const isHigh = num >= 32;
+
+        return `
+          <button onclick="toggleCarryFixed(${num})" class="flex flex-col items-center justify-center p-2.5 rounded-xl border transition ${isCarrySelected ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}">
+            ${renderBallHTML(num, 'md', isCarrySelected)}
+            <span class="mt-2 text-[10px] font-bold ${isHigh ? 'text-emerald-600' : 'text-slate-400'}">
+              ${isHigh ? '32+ 추천' : `${Math.floor((num - 1) / 10) * 10 || 1}번대`}
+            </span>
+            ${isAutoSelected ? `<span class="text-[9px] text-blue-600 font-bold mt-0.5">자동겹침</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleCarryFixed(num) {
+      if (state.selectedCarryFixed.has(num)) {
+        state.selectedCarryFixed.delete(num);
+      } else {
+        const totalFixed = getAllFixedNumbers().length;
+        if (!state.selectedAutoFixed.has(num) && totalFixed >= 5) {
+          showToast('고정수는 최대 5개까지만 선택할 수 있습니다.', 'error');
+          return;
+        }
+        state.selectedCarryFixed.add(num);
+      }
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+    }
+
+    function removeFixedNumber(num) {
+      state.selectedAutoFixed.delete(num);
+      state.selectedCarryFixed.delete(num);
+      renderAutoSheets();
+      renderTopFreq();
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+    }
+
+    function clearAllFixed() {
+      state.selectedAutoFixed.clear();
+      state.selectedCarryFixed.clear();
+      renderAutoSheets();
+      renderTopFreq();
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+      showToast('모든 고정수가 초기화되었습니다.', 'info');
+    }
+
+    function renderFixedDiagnosis() {
+      const fixed = getAllFixedNumbers();
+      const ballsEl = document.getElementById('fixed-balls-display');
+      const diagEl = document.getElementById('fixed-diagnosis-list');
+
+      if (fixed.length === 0) {
+        ballsEl.innerHTML = `<span class="text-xs text-slate-400">선택된 고정수가 없습니다. (1·2단계에서 번호를 클릭하세요)</span>`;
+      } else {
+        ballsEl.innerHTML = fixed.map(n => `
+          <div class="inline-flex items-center gap-1 bg-slate-700/80 pl-1 pr-2 py-1 rounded-full border border-slate-600">
+            ${renderBallHTML(n, 'sm', false)}
+            <button onclick="removeFixedNumber(${n})" class="text-slate-300 hover:text-rose-400 ml-0.5 text-xs font-bold" title="제거">✕</button>
+          </div>
+        `).join('');
+      }
+
+      const oddCount = fixed.filter(n => n % 2 === 1).length;
+      const evenCount = fixed.length - oddCount;
+      const sum = fixed.reduce((a, b) => a + b, 0);
+      const highCount = fixed.filter(n => n >= 32).length;
+
+      let oddEvenStatus = { icon: '⚪', text: '고정수 선택 대기', cls: 'text-slate-400' };
+      if (fixed.length > 0) {
+        if (fixed.length === 3 && ((oddCount === 2 && evenCount === 1) || (oddCount === 1 && evenCount === 2))) {
+          oddEvenStatus = { icon: '✅', text: `홀 ${oddCount} : 짝 ${evenCount} (최적 2:1 밸런스)`, cls: 'text-emerald-400' };
+        } else if (oddCount === fixed.length || evenCount === fixed.length) {
+          oddEvenStatus = { icon: '⚠️', text: `홀 ${oddCount} : 짝 ${evenCount} (한쪽 쏠림 주의)`, cls: 'text-amber-400' };
+        } else {
+          oddEvenStatus = { icon: '✅', text: `홀 ${oddCount} : 짝 ${evenCount} (양호)`, cls: 'text-emerald-400' };
+        }
+      }
+
+      let sumStatus = { icon: '⚪', text: '고정수 선택 대기', cls: 'text-slate-400' };
+      if (fixed.length > 0) {
+        if (fixed.length === 3) {
+          if (sum >= 55 && sum <= 85) {
+            sumStatus = { icon: '✅', text: `합계 ${sum} (3개 권장 55~85 안정권)`, cls: 'text-emerald-400' };
+          } else {
+            sumStatus = { icon: '⚠️', text: `합계 ${sum} (권장 55~85 이탈, 반자동 균형 주의)`, cls: 'text-amber-400' };
+          }
+        } else {
+          sumStatus = { icon: 'ℹ️', text: `현재 ${fixed.length}개 합계 ${sum}`, cls: 'text-blue-300' };
+        }
+      }
+
+      let highStatus = { icon: '⚪', text: '고정수 선택 대기', cls: 'text-slate-400' };
+      if (fixed.length > 0) {
+        if (highCount >= 1) {
+          highStatus = { icon: '✅', text: `32+ 고번호 ${highCount}개 포함 (기댓값 유리)`, cls: 'text-emerald-400' };
+        } else {
+          highStatus = { icon: '⚠️', text: `32+ 고번호 미포함 (1개 이상 권장)`, cls: 'text-amber-400' };
+        }
+      }
+
+      diagEl.innerHTML = `
+        <div class="flex items-center justify-between bg-slate-800/60 rounded-lg px-3 py-2">
+          <span class="text-slate-300">홀짝 비율</span>
+          <span class="font-bold ${oddEvenStatus.cls}">${oddEvenStatus.icon} ${oddEvenStatus.text}</span>
+        </div>
+        <div class="flex items-center justify-between bg-slate-800/60 rounded-lg px-3 py-2">
+          <span class="text-slate-300">고정수 합계</span>
+          <span class="font-bold ${sumStatus.cls}">${sumStatus.icon} ${sumStatus.text}</span>
+        </div>
+        <div class="flex items-center justify-between bg-slate-800/60 rounded-lg px-3 py-2">
+          <span class="text-slate-300">32+ 고번호</span>
+          <span class="font-bold ${highStatus.cls}">${highStatus.icon} ${highStatus.text}</span>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 9. 탭 1 - 3단계: 정밀 필터 & 반자동 5게임 생성
+    // =========================================================
+    function syncSumSliders(changed) {
+      const minEl = document.getElementById('filter-sum-min');
+      const maxEl = document.getElementById('filter-sum-max');
+      let minV = Number(minEl.value);
+      let maxV = Number(maxEl.value);
+
+      if (minV > maxV - 10) {
+        if (changed === 'min') {
+          maxV = Math.min(230, minV + 10);
+          maxEl.value = maxV;
+        } else {
+          minV = Math.max(60, maxV - 10);
+          minEl.value = minV;
+        }
+      }
+      document.getElementById('filter-sum-label').textContent = `${minV} ~ ${maxV}`;
+    }
+
+    function analyzeGameStats(game) {
+      const sum = game.reduce((a, b) => a + b, 0);
+      const odd = game.filter(n => n % 2 === 1).length;
+      const even = 6 - odd;
+      const high32 = game.filter(n => n >= 32).length;
+
+      const endMap = {};
+      game.forEach(n => {
+        const d = n % 10;
+        endMap[d] = (endMap[d] || 0) + 1;
+      });
+      const sameEndingGroups = Object.values(endMap).filter(c => c >= 2).length;
+
+      let consecPairs = 0;
+      for (let i = 0; i < game.length - 1; i++) {
+        if (game[i + 1] - game[i] === 1) consecPairs++;
+      }
+
+      const hasCold = game.some(n => state.metrics.coldNumbers.has(n));
+
+      return { sum, odd, even, high32, sameEndingGroups, consecPairs, hasCold };
+    }
+
+    function passesFilters(game, filters) {
+      const st = analyzeGameStats(game);
+      if (filters.sumOn && (st.sum < filters.sumMin || st.sum > filters.sumMax)) return false;
+      if (filters.oddEvenOn && (st.odd < 2 || st.odd > 4)) return false;
+      if (filters.ending === 'prefer' && (st.sameEndingGroups < 1 || st.sameEndingGroups > 2)) return false;
+      if (filters.ending === 'none' && st.sameEndingGroups > 0) return false;
+      if (filters.consec === 'include' && st.consecPairs < 1) return false;
+      if (filters.consec === 'none' && st.consecPairs > 0) return false;
+      if (filters.coldOn && state.metrics.coldNumbers.size > 0 && !st.hasCold) return false;
+      return true;
+    }
+
+    function generateSemiAutoGames() {
+      const fixed = getAllFixedNumbers();
+      const fixedSet = new Set(fixed);
+
+      const filters = {
+        sumOn: document.getElementById('filter-sum-on').checked,
+        sumMin: Number(document.getElementById('filter-sum-min').value),
+        sumMax: Number(document.getElementById('filter-sum-max').value),
+        oddEvenOn: document.getElementById('filter-oddeven-on').checked,
+        ending: document.getElementById('filter-ending').value,
+        consec: document.getElementById('filter-consec').value,
+        coldOn: document.getElementById('filter-cold-on').checked
+      };
+
+      const pool = [];
+      for (let i = 1; i <= 45; i++) {
+        if (!fixedSet.has(i)) pool.push(i);
+      }
+
+      const results = [];
+      const seenKeys = new Set();
+      const maxAttempts = 12000;
+      let attempts = 0;
+
+      while (results.length < 5 && attempts < maxAttempts) {
+        attempts++;
+        const picked = [...fixed];
+        const usedIdx = new Set();
+        while (picked.length < 6) {
+          const idx = Math.floor(Math.random() * pool.length);
+          if (!usedIdx.has(idx)) {
+            usedIdx.add(idx);
+            picked.push(pool[idx]);
+          }
+        }
+        picked.sort((a, b) => a - b);
+        const key = picked.join(',');
+        if (seenKeys.has(key)) continue;
+
+        if (passesFilters(picked, filters)) {
+          seenKeys.add(key);
+          results.push(picked);
+        }
+      }
+
+      state.semiAutoGames = results;
+      const warnBox = document.getElementById('filter-warning-box');
+      if (results.length < 5) {
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+
+      renderSemiAutoResults(fixedSet);
+      if (results.length === 5) {
+        showToast(`필터를 통과한 ${state.metrics.targetRound}회 반자동 5게임이 생성되었습니다!`, 'success');
+      }
+    }
+
+    function relaxFiltersAndGenerate() {
+      document.getElementById('filter-sum-min').value = 90;
+      document.getElementById('filter-sum-max').value = 190;
+      syncSumSliders('min');
+      document.getElementById('filter-ending').value = 'any';
+      document.getElementById('filter-consec').value = 'any';
+      document.getElementById('filter-cold-on').checked = false;
+      generateSemiAutoGames();
+    }
+
+    function renderSemiAutoResults(fixedSet) {
+      const container = document.getElementById('semi-auto-results');
+      const copyBtn = document.getElementById('copy-kakao-btn');
+      const labels = ['A', 'B', 'C', 'D', 'E'];
+
+      if (state.semiAutoGames.length === 0) {
+        copyBtn.disabled = true;
+        container.innerHTML = `<div class="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">조건을 만족하는 조합을 찾지 못했습니다. 위 '필터 자동 완화' 버튼을 눌러보세요.</div>`;
+        return;
+      }
+
+      copyBtn.disabled = false;
+      container.innerHTML = state.semiAutoGames.map((game, idx) => {
+        const st = analyzeGameStats(game);
+        return `
+          <div class="bg-slate-50 hover:bg-slate-100/70 transition rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="w-7 h-7 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center shrink-0">${labels[idx]}</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                ${game.map(n => renderBallHTML(n, 'md', fixedSet.has(n))).join('')}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">합계 ${st.sum}</span>
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">홀${st.odd}:짝${st.even}</span>
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">동끝 ${st.sameEndingGroups}쌍</span>
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">연속 ${st.consecPairs}쌍</span>
+              <span class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">32+ ${st.high32}개</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyKakaoText() {
+      if (!state.semiAutoGames.length) return;
+      const fixed = getAllFixedNumbers();
+      const labels = ['A', 'B', 'C', 'D', 'E'];
+      const m = state.metrics;
+
+      let text = `[${m.targetRound}회 로또 반자동 추천 조합]\n`;
+      text += `🔒 고정수: ${fixed.length ? fixed.join(', ') : '없음'}\n`;
+      text += `------------------------\n`;
+      state.semiAutoGames.forEach((g, idx) => {
+        const st = analyzeGameStats(g);
+        text += `${labels[idx]}: ${g.map(n => String(n).padStart(2, '0')).join(' - ')} (합${st.sum} / 홀${st.odd}:짝${st.even})\n`;
+      });
+      text += `------------------------\n`;
+      text += `* ${m.latestRound}회 이월수 + 자동 2장 최다빈출 + 최근 ${m.windowRounds}회 통계 적용`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      tempInput.style.position = 'fixed';
+      tempInput.style.opacity = '0';
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('카톡 공유용 텍스트가 클립보드에 복사되었습니다!', 'success');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 다시 시도해 주세요.', 'error');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function runOneClickAll() {
+      switchTab(1);
+      const games = [];
+      for (let i = 0; i < 10; i++) games.push(generateRandomGame());
+      setAutoGamesAndAnalyze(games);
+
+      state.selectedCarryFixed.clear();
+      const candidates = state.metrics.carryoverCandidates;
+      const autoFixedArr = Array.from(state.selectedAutoFixed);
+      const oddCnt = autoFixedArr.filter(n => n % 2 === 1).length;
+      const highCarry = candidates.filter(n => n >= 32 && !state.selectedAutoFixed.has(n));
+      let pickCarry = highCarry[0] || candidates.find(n => !state.selectedAutoFixed.has(n)) || candidates[0];
+
+      if (autoFixedArr.length === 2 && oddCnt === 2) {
+        const evenCandidate = highCarry.find(n => n % 2 === 0);
+        if (evenCandidate) pickCarry = evenCandidate;
+      } else if (autoFixedArr.length === 2 && oddCnt === 0) {
+        const oddCandidate = highCarry.find(n => n % 2 === 1);
+        if (oddCandidate) pickCarry = oddCandidate;
+      } else if (highCarry.length > 0) {
+        pickCarry = highCarry[Math.floor(Math.random() * highCarry.length)];
+      }
+      state.selectedCarryFixed.add(pickCarry);
+
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+      generateSemiAutoGames();
+    }
+
+    // =========================================================
+    // 10. 탭 3: 변동성 백테스트 시뮬레이터
+    // =========================================================
+    function setSimRuns(runs) {
+      state.simRuns = runs;
+      [100, 1000, 5000].forEach(r => {
+        const btn = document.getElementById(`sim-run-${r}`);
+        if (r === runs) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-600 shadow-sm transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+    }
+
+    function evaluateTicket(ticket, winSet, bonus) {
+      let match = 0;
+      for (let i = 0; i < 6; i++) {
+        if (winSet.has(ticket[i])) match++;
+      }
+      if (match === 6) return { rank: 1, prize: 2000000000 };
+      if (match === 5 && ticket.includes(bonus)) return { rank: 2, prize: 50000000 };
+      if (match === 5) return { rank: 3, prize: 1500000 };
+      if (match === 4) return { rank: 4, prize: 50000 };
+      if (match === 3) return { rank: 5, prize: 5000 };
+      return { rank: 0, prize: 0 };
+    }
+
+    function runBacktest() {
+      const runs = state.simRuns;
+
+      const initStats = () => ({
+        rank5: 0, rank4: 0, rank3Plus: 0,
+        multiHitRounds: 0,
+        zeroHitRounds: 0,
+        maxRoundPrize: 0,
+        totalPrize: 0
+      });
+
+      const stratA = initStats();
+      const stratB = initStats();
+      let prevWin = generateRandomGame();
+
+      for (let r = 0; r < runs; r++) {
+        const drawPool = new Set();
+        while (drawPool.size < 7) drawPool.add(Math.floor(Math.random() * 45) + 1);
+        const drawArr = Array.from(drawPool);
+        const winNums = drawArr.slice(0, 6);
+        const bonus = drawArr[6];
+        const winSet = new Set(winNums);
+
+        const auto10 = [];
+        const freq = new Int8Array(46);
+        for (let i = 0; i < 10; i++) {
+          const g = generateRandomGame();
+          auto10.push(g);
+          for (let j = 0; j < 6; j++) freq[g[j]]++;
+        }
+
+        let top1 = 1, top2 = 2, max1 = -1, max2 = -1;
+        for (let n = 1; n <= 45; n++) {
+          if (freq[n] > max1) {
+            max2 = max1; top2 = top1;
+            max1 = freq[n]; top1 = n;
+          } else if (freq[n] > max2) {
+            max2 = freq[n]; top2 = n;
+          }
+        }
+        let carry = prevWin[Math.floor(Math.random() * 6)];
+        if (carry === top1 || carry === top2) {
+          carry = prevWin.find(x => x !== top1 && x !== top2) || prevWin[0];
+        }
+        const fixed3 = [top1, top2, carry];
+
+        const semi5 = [];
+        for (let i = 0; i < 5; i++) {
+          const s = new Set(fixed3);
+          while (s.size < 6) s.add(Math.floor(Math.random() * 45) + 1);
+          semi5.push(Array.from(s));
+        }
+
+        const gamesA = auto10.concat(semi5);
+        let hitsA = 0, roundPrizeA = 0;
+        for (let i = 0; i < 15; i++) {
+          const res = evaluateTicket(gamesA[i], winSet, bonus);
+          if (res.rank > 0) {
+            hitsA++;
+            roundPrizeA += res.prize;
+            if (res.rank === 5) stratA.rank5++;
+            else if (res.rank === 4) stratA.rank4++;
+            else stratA.rank3Plus++;
+          }
+        }
+        if (hitsA >= 2) stratA.multiHitRounds++;
+        if (hitsA === 0) stratA.zeroHitRounds++;
+        if (roundPrizeA > stratA.maxRoundPrize) stratA.maxRoundPrize = roundPrizeA;
+        stratA.totalPrize += roundPrizeA;
+
+        let hitsB = 0, roundPrizeB = 0;
+        for (let i = 0; i < 15; i++) {
+          const g = generateRandomGame();
+          const res = evaluateTicket(g, winSet, bonus);
+          if (res.rank > 0) {
+            hitsB++;
+            roundPrizeB += res.prize;
+            if (res.rank === 5) stratB.rank5++;
+            else if (res.rank === 4) stratB.rank4++;
+            else stratB.rank3Plus++;
+          }
+        }
+        if (hitsB >= 2) stratB.multiHitRounds++;
+        if (hitsB === 0) stratB.zeroHitRounds++;
+        if (roundPrizeB > stratB.maxRoundPrize) stratB.maxRoundPrize = roundPrizeB;
+        stratB.totalPrize += roundPrizeB;
+
+        prevWin = winNums;
+      }
+
+      renderBacktestResults(runs, stratA, stratB);
+      showToast(`${runs.toLocaleString()}회 가상 추첨 시뮬레이션이 완료되었습니다.`, 'success');
+    }
+
+    function renderBacktestResults(runs, a, b) {
+      const area = document.getElementById('backtest-results-area');
+      const fmt = n => n.toLocaleString();
+      const pct = n => ((n / runs) * 100).toFixed(1) + '%';
+      const maxMulti = Math.max(a.multiHitRounds, b.multiHitRounds, 1);
+      const maxZero = Math.max(a.zeroHitRounds, b.zeroHitRounds, 1);
+
+      area.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-blue-50/60 rounded-2xl border border-blue-200 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-extrabold">전략 A: 내 반자동 전략</span>
+              <span class="text-xs font-semibold text-blue-800">${fmt(runs)}회 (${fmt(runs * 15)}게임)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mb-4">
+              <div class="bg-white rounded-xl p-2.5 border border-blue-100">
+                <div class="text-[11px] text-slate-400 font-semibold">5등 당첨</div>
+                <div class="text-lg font-extrabold text-slate-900 mt-0.5">${fmt(a.rank5)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-blue-100">
+                <div class="text-[11px] text-slate-400 font-semibold">4등 당첨</div>
+                <div class="text-lg font-extrabold text-blue-600 mt-0.5">${fmt(a.rank4)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-blue-100">
+                <div class="text-[11px] text-slate-400 font-semibold">3등 이상</div>
+                <div class="text-lg font-extrabold text-rose-600 mt-0.5">${fmt(a.rank3Plus)}회</div>
+              </div>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-blue-100">
+                <span class="text-slate-500">멀티 히트 (1회차 2게임+ 동시 당첨)</span>
+                <span class="font-extrabold text-blue-700">${fmt(a.multiHitRounds)}회 (${pct(a.multiHitRounds)})</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-blue-100">
+                <span class="text-slate-500">전멸 회차 비율 (0게임 당첨)</span>
+                <span class="font-extrabold text-slate-700">${pct(a.zeroHitRounds)}</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-blue-100">
+                <span class="text-slate-500">최고 단일 회차 당첨금</span>
+                <span class="font-extrabold text-emerald-600">${fmt(a.maxRoundPrize)}원</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-700 text-white text-xs font-extrabold">전략 B: 순수 자동 3장</span>
+              <span class="text-xs font-semibold text-slate-500">${fmt(runs)}회 (${fmt(runs * 15)}게임)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mb-4">
+              <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                <div class="text-[11px] text-slate-400 font-semibold">5등 당첨</div>
+                <div class="text-lg font-extrabold text-slate-900 mt-0.5">${fmt(b.rank5)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                <div class="text-[11px] text-slate-400 font-semibold">4등 당첨</div>
+                <div class="text-lg font-extrabold text-slate-700 mt-0.5">${fmt(b.rank4)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                <div class="text-[11px] text-slate-400 font-semibold">3등 이상</div>
+                <div class="text-lg font-extrabold text-rose-600 mt-0.5">${fmt(b.rank3Plus)}회</div>
+              </div>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <span class="text-slate-500">멀티 히트 (1회차 2게임+ 동시 당첨)</span>
+                <span class="font-extrabold text-slate-700">${fmt(b.multiHitRounds)}회 (${pct(b.multiHitRounds)})</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <span class="text-slate-500">전멸 회차 비율 (0게임 당첨)</span>
+                <span class="font-extrabold text-slate-700">${pct(b.zeroHitRounds)}</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <span class="text-slate-500">최고 단일 회차 당첨금</span>
+                <span class="font-extrabold text-emerald-600">${fmt(b.maxRoundPrize)}원</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-bold text-white">변동성 구조 비교 (멀티 히트 vs 전멸률)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+            <div class="space-y-2">
+              <div class="flex justify-between text-slate-300">
+                <span>멀티 히트 (한 주에 2게임 이상 동시 당첨)</span>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-blue-300 font-bold">내 전략</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: ${Math.round((a.multiHitRounds / maxMulti) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(a.multiHitRounds)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-slate-400 font-bold">순수 자동</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-slate-500 rounded-full transition-all duration-500" style="width: ${Math.round((b.multiHitRounds / maxMulti) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(b.multiHitRounds)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex justify-between text-slate-300">
+                <span>전멸 회차 비율 (한 게임도 안 맞은 주)</span>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-blue-300 font-bold">내 전략</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: ${Math.round((a.zeroHitRounds / maxZero) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(a.zeroHitRounds)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-slate-400 font-bold">순수 자동</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-slate-500 rounded-full transition-all duration-500" style="width: ${Math.round((b.zeroHitRounds / maxZero) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(b.zeroHitRounds)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-300 bg-slate-800/80 rounded-xl p-3.5 leading-relaxed border border-slate-700">
+            📊 <strong>시뮬레이션 해석:</strong> 두 전략의 장기 총 당첨 횟수는 수학적으로 거의 비슷하지만, <strong>고정수 3개를 묶은 반자동(내 전략)</strong>은 고정수가 빗나간 주엔 전멸률이 살짝 올라가는 대신, <strong>고정수가 2~3개 맞아떨어지는 주에 4·5등이 한꺼번에 터지는 '멀티 히트' 변동성</strong>을 키우는 구조로 작동합니다.
+          </p>
+        </div>
+      `;
+    }
+
+    // 전역 onclick 핸들러 바인딩
+    Object.assign(window, {
+      switchTab,
+      jumpToAddRound,
+      runOneClickAll,
+      openManualModal,
+      closeManualModal,
+      fillSampleManual,
+      applyManualInput,
+      generateAutoTwoSheets,
+      toggleAutoFixed,
+      toggleCarryFixed,
+      removeFixedNumber,
+      clearAllFixed,
+      syncSumSliders,
+      generateSemiAutoGames,
+      relaxFiltersAndGenerate,
+      copyKakaoText,
+      saveSingleRound,
+      toggleBulkPanel,
+      applyBulkRounds,
+      editHistoryRound,
+      deleteHistoryRound,
+      exportHistoryJSON,
+      importHistoryJSON,
+      confirmResetHistory,
+      closeConfirmModal,
+      setSimRuns,
+      runBacktest
+    });
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      onHistoryChanged(true);
+      runOneClickAll();
+      initStorage();
+    });
+  </script>
+</body>
+</html>
