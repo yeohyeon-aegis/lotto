@@ -7,7 +7,7 @@
   <meta name="description" content="자동 2장 최다 빈출 추출 + 직전 회차 이월수 고정 + 최근 10회차 슬라이딩 윈도우 정밀 필터 로또 반자동 전략 조합기" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="로또 반자동 전략 조합기 & 시뮬레이터" />
-  <meta property="og:description" content="실제 공식 최근 10회차 통계 자동 반영 · 토요일 추첨 기준 자동 회차 전환 · 이월수 및 정밀 필터 조합" />
+  <meta property="og:description" content="구글 시트 실시간 연동 · 최근 10회차 통계 자동 반영 · 토요일 추첨 기준 자동 회차 전환" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="로또 전략 조합기" />
@@ -124,6 +124,7 @@
               최근 10회차 공식 데이터 반영
             </div>
             <div id="header-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"></div>
+            <div id="header-sheet-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"></div>
           </div>
 
           <h1 id="main-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -390,7 +391,7 @@
     </section>
 
     <!-- =========================================================
-         탭 2: 당첨번호 누적 관리 (최근 10회차 슬라이딩 윈도우)
+         탭 2: 당첨번호 누적 관리 (구글 시트 연동 + 최근 10회차 윈도우)
     ========================================================== -->
     <section id="tab-panel-2" class="hidden space-y-6">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
@@ -398,11 +399,14 @@
           <div>
             <h2 class="text-xl font-extrabold text-slate-900">당첨번호 누적 관리 <span class="text-blue-600">(최근 10회차 슬라이딩 윈도우)</span></h2>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-              기본으로 <strong>공식 1245~1254회 당첨번호</strong>가 내장되어 있으며, 이후 회차나 더 오래된 과거 회차를 자유롭게 추가·수정할 수 있습니다. 통계에는 항상 <strong>최신 10회차</strong>만 반영됩니다.
+              구글 시트와 연동되어 최신 당첨번호를 자동으로 불러오며, 통계에는 항상 <strong>최신 10회차</strong>만 반영됩니다.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <a href="https://search.naver.com/search.naver?query=로또+당첨번호" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
+            <button onclick="syncFromGoogleSheet(true)" class="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-extrabold transition">
+              ☁️ 시트 즉시 동기화
+            </button>
+            <a href="https://search.naver.com/search.naver?query=로또+당첨번호" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
               공식 번호 조회 ↗
             </a>
             <button onclick="exportHistoryJSON()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
@@ -419,7 +423,7 @@
 
         <!-- 단건 추가 / 수정 폼 -->
         <div class="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 sm:p-5 mb-5">
-          <h3 class="text-sm font-bold text-slate-900 mb-3">새 회차 · 과거 공식 회차 추가 (같은 회차 입력 시 덮어쓰기)</h3>
+          <h3 class="text-sm font-bold text-slate-900 mb-3">새 회차 · 과거 공식 회차 추가 (내 기기 임시 반영)</h3>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
             <div class="sm:col-span-3">
               <label for="hist-round-input" class="block text-xs font-bold text-slate-600 mb-1">회차</label>
@@ -436,7 +440,7 @@
             </div>
           </div>
           <p class="text-[11px] text-slate-400 mt-2">
-            💡 안 사서 건너뛴 주가 있더라도 중간 회차를 모두 채울 필요 없이, 사고 싶은 주의 <strong>직전 회차 번호만 입력</strong>하셔도 이월수 후보와 최근 10회 통계가 정상 작동합니다.
+            💡 구글 시트에 새 회차를 추가하면 모든 방문자에게 자동 반영되며, 여기에서 입력한 번호는 현재 기기에 바로 반영됩니다.
           </p>
         </div>
 
@@ -447,7 +451,7 @@
             <button onclick="toggleBulkBox()" class="text-xs text-slate-500 hover:text-slate-800 font-semibold">닫기</button>
           </div>
           <p class="text-xs text-blue-800 leading-relaxed">
-            한 줄에 <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">회차: 번호6개 + 보너스</code> 형식(예: <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">1255: 2, 11, 18, 25, 34, 42 + 7</code>)으로 과거·최신 회차를 여러 줄 입력하거나, 백업해 둔 JSON 텍스트를 그대로 붙여넣으세요.
+            한 줄에 <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">회차: 번호6개 + 보너스</code> 형식(예: <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200">1255: 2, 11, 18, 25, 34, 42 + 7</code>)으로 여러 줄 입력하거나, 백업해 둔 JSON 텍스트를 붙여넣으세요.
           </p>
           <textarea id="bulk-input-area" rows="5" class="w-full rounded-xl border border-blue-200 bg-white p-3 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none" placeholder="1255: 3, 11, 19, 24, 33, 41 + 7&#10;1256: 5, 14, 22, 29, 38, 44 + 12"></textarea>
           <div class="flex justify-end">
@@ -459,7 +463,7 @@
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 class="text-sm font-bold text-slate-900">저장된 당첨번호 목록 <span id="history-count-label" class="text-blue-600"></span></h3>
-            <span class="text-[11px] text-slate-400">각 기기 브라우저(localStorage)에 개인별 저장됨</span>
+            <span class="text-[11px] text-slate-400">구글 시트 동기화 + 브라우저 자동 캐시</span>
           </div>
           <div id="history-list-container" class="space-y-2"></div>
         </div>
@@ -505,9 +509,11 @@
 
   <script>
     // =========================================================
-    // 1. 상수 및 실제 공식 초기 데이터 (1245~1254회)
+    // 1. 구글 시트 연동 설정 & 기본 공식 데이터 (1245~1254회)
     // =========================================================
-    const STORAGE_KEY = 'lotto_strategy_history_v3';
+    const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTRzGyGpKllW69wBVV8r9UEn_q95oSPN6WmPWoxGcNWumPPZy8kDGOuWxZvP0RB6Jlu5EUv-7RaMPId/pub?output=csv';
+
+    const STORAGE_KEY = 'lotto_strategy_history_v4';
     const WINDOW_SIZE = 10;
 
     // 매주 토요일 20:45 KST 추첨 완료 시점 기준 (1254회 = 2026-12-12 20:45 KST)
@@ -515,7 +521,7 @@
     const BASE_DRAW_MS = new Date('2026-12-12T20:45:00+09:00').getTime();
     const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-    // 공식 1245~1254회 당첨번호 (핫 16·28(4회), 18·23·27·42(3회) / 콜드 10개 / 2·8끝 강세)
+    // 시트 오프라인 시 폴백용 공식 1245~1254회 데이터
     const DEFAULT_HISTORY = [
       { round: 1254, nums: [24, 33, 36, 39, 41, 43], bonus: 23 },
       { round: 1253, nums: [6, 12, 16, 20, 32, 41], bonus: null },
@@ -534,6 +540,8 @@
       history: [],
       schedule: null,
       stats: null,
+      sheetStatus: 'idle', // idle | loading | connected | empty | error | unconfigured
+      sheetCount: 0,
       autoGames: [],
       freqList: [],
       selectedAutoFixed: new Set(),
@@ -543,7 +551,137 @@
     };
 
     // =========================================================
-    // 2. 토요일 추첨 시간 기준 자동 회차 계산 & 미입력 감지
+    // 2. 구글 스프레드시트 CSV 파싱 & 자동 동기화
+    // =========================================================
+    function parseSheetCSV(csvText) {
+      const lines = csvText.replace(/^\uFEFF/, '').split(/\r?\n/);
+      const parsed = [];
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        const cols = line.split(',').map(cell => cell.replace(/^"|"$/g, '').trim());
+        if (cols.length < 7) continue;
+
+        // "1245회" 또는 "1245" 모두 숫자로 안전하게 추출 (헤더 행 자동 스킵)
+        const roundDigits = cols[0].replace(/[^\d]/g, '');
+        if (!roundDigits) continue;
+        const round = parseInt(roundDigits, 10);
+        if (isNaN(round) || round < 1) continue;
+
+        const nums = cols.slice(1, 7).map(v => parseInt(v.replace(/[^\d]/g, ''), 10));
+        if (nums.some(n => isNaN(n) || n < 1 || n > 45)) continue;
+        const uniqueNums = Array.from(new Set(nums)).sort((a, b) => a - b);
+        if (uniqueNums.length !== 6) continue;
+
+        let bonus = null;
+        if (cols.length >= 8 && cols[7]) {
+          const bDigits = cols[7].replace(/[^\d]/g, '');
+          if (bDigits) {
+            const bNum = parseInt(bDigits, 10);
+            if (!isNaN(bNum) && bNum >= 1 && bNum <= 45 && !uniqueNums.includes(bNum)) {
+              bonus = bNum;
+            }
+          }
+        }
+
+        parsed.push({ round, nums: uniqueNums, bonus });
+      }
+
+      return normalizeHistory(parsed);
+    }
+
+    function renderSheetStatusBadge() {
+      const badge = document.getElementById('header-sheet-badge');
+      if (!badge) return;
+
+      if (state.sheetStatus === 'unconfigured' || state.sheetStatus === 'idle') {
+        badge.classList.add('hidden');
+        return;
+      }
+
+      badge.classList.remove('hidden');
+      if (state.sheetStatus === 'loading') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold';
+        badge.innerHTML = '<span>☁️</span> 시트 동기화 중...';
+      } else if (state.sheetStatus === 'connected') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold';
+        badge.innerHTML = `<span>☁️</span> 구글 시트 연동 (${state.sheetCount}회차)`;
+      } else if (state.sheetStatus === 'empty') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold';
+        badge.innerHTML = '<span>☁️</span> 시트 번호 미입력 (기본값 사용)';
+      } else if (state.sheetStatus === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold';
+        badge.innerHTML = '<span>⚠️</span> 시트 연결 실패 (로컬 데이터 사용)';
+      }
+    }
+
+    async function syncFromGoogleSheet(showFeedback = false) {
+      const url = (SHEET_CSV_URL || '').trim();
+      if (!url || !url.startsWith('http')) {
+        state.sheetStatus = 'unconfigured';
+        renderSheetStatusBadge();
+        if (showFeedback) {
+          showToast('코드 상단 SHEET_CSV_URL에 구글 시트 CSV 링크를 먼저 입력해 주세요.', 'error');
+        }
+        return;
+      }
+
+      state.sheetStatus = 'loading';
+      renderSheetStatusBadge();
+
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const fetchUrl = `${url}${sep}_t=${Date.now()}`;
+        const res = await fetch(fetchUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const csvText = await res.text();
+        const sheetRecords = parseSheetCSV(csvText);
+
+        if (sheetRecords.length === 0) {
+          state.sheetStatus = 'empty';
+          renderSheetStatusBadge();
+          if (showFeedback) {
+            showToast('시트에 유효한 당첨번호(6개)가 아직 없어 기본 데이터를 유지합니다.', 'info');
+          }
+          return;
+        }
+
+        const prevLatestRound = state.schedule ? state.schedule.carryoverRecord.round : 0;
+
+        // 시트 데이터를 최우선으로 병합 (시트에 있는 회차는 시트 값으로 덮어쓰기)
+        const mergedMap = new Map();
+        state.history.forEach(item => mergedMap.set(item.round, item));
+        sheetRecords.forEach(item => mergedMap.set(item.round, item));
+
+        state.history = normalizeHistory(Array.from(mergedMap.values()));
+        state.sheetStatus = 'connected';
+        state.sheetCount = sheetRecords.length;
+        saveHistory();
+        recalcAllState();
+
+        // 시트에서 더 최신 회차가 새로 들어온 경우 이월수 추천도 자동 갱신
+        if (state.schedule.carryoverRecord.round > prevLatestRound) {
+          runOneClickAll();
+        }
+
+        if (showFeedback) {
+          showToast(`구글 시트에서 ${sheetRecords.length}개 회차를 동기화했습니다!`, 'success');
+        }
+      } catch (err) {
+        console.warn('Google Sheet sync failed:', err);
+        state.sheetStatus = 'error';
+        renderSheetStatusBadge();
+        if (showFeedback) {
+          showToast('구글 시트를 불러오지 못했습니다. "웹에 게시(.csv)" 링크인지 확인해 주세요.', 'error');
+        }
+      }
+    }
+
+    // =========================================================
+    // 3. 토요일 추첨 시간 기준 자동 회차 계산 & 미입력 감지
     // =========================================================
     function formatKSTDate(ms) {
       const d = new Date(ms + 9 * 60 * 60 * 1000);
@@ -589,7 +727,7 @@
     }
 
     // =========================================================
-    // 3. 저장소 로드/세이브 & 최근 10회차 슬라이딩 윈도우 통계
+    // 4. 저장소 로드/세이브 & 최근 10회차 슬라이딩 윈도우 통계
     // =========================================================
     function loadHistory() {
       try {
@@ -701,6 +839,7 @@
       });
 
       renderDynamicHeadersAndBanners();
+      renderSheetStatusBadge();
       renderAutoSheets();
       renderTopFreq();
       renderCarryoverSection();
@@ -709,7 +848,7 @@
     }
 
     // =========================================================
-    // 4. 동적 헤더, 미입력 경고 배지, 10회차 요약 배너 렌더링
+    // 5. 동적 헤더, 미입력 경고 배지, 10회차 요약 배너 렌더링
     // =========================================================
     function renderDynamicHeadersAndBanners() {
       const sc = state.schedule;
@@ -749,8 +888,8 @@
         banner.classList.remove('hidden');
         tab2Dot.classList.remove('hidden');
         bannerText.innerHTML = `
-          <strong>안 사신 주가 있거나 직전 회차(${sc.expectedPrevRound}회) 당첨번호가 아직 입력되지 않았습니다.</strong><br/>
-          자동으로 <strong>${sc.activeTargetRound}회차</strong>로 전환되었으나, 현재 이월수 후보는 저장된 최신 기록(<strong>${sc.carryoverRecord.round}회</strong>) 기준입니다. 건너뛴 회차는 비워두고 <strong>${sc.expectedPrevRound}회 번호만 바로 입력</strong>하셔도 됩니다.
+          <strong>안 사신 주가 있거나 직전 회차(${sc.expectedPrevRound}회) 당첨번호가 아직 업데이트되지 않았습니다.</strong><br/>
+          자동으로 <strong>${sc.activeTargetRound}회차</strong>로 전환되었으나, 현재 이월수 후보는 저장된 최신 기록(<strong>${sc.carryoverRecord.round}회</strong>) 기준입니다. 구글 시트에 추가하거나 아래 버튼으로 <strong>${sc.expectedPrevRound}회 번호만 바로 입력</strong>하셔도 됩니다.
         `;
         bannerBtn.textContent = `${sc.expectedPrevRound}회 번호 바로 입력`;
         quickBtnLabel.textContent = `${sc.expectedPrevRound}회 번호 입력`;
@@ -801,7 +940,7 @@
     }
 
     // =========================================================
-    // 5. 유틸리티 함수
+    // 6. 유틸리티 함수
     // =========================================================
     function getBallColorClass(n) {
       if (n <= 10) return 'bg-amber-400 text-slate-900';
@@ -877,7 +1016,7 @@
     }
 
     // =========================================================
-    // 6. 탭 전환
+    // 7. 탭 전환
     // =========================================================
     function switchTab(tabNum) {
       [1, 2, 3].forEach(n => {
@@ -894,7 +1033,7 @@
     }
 
     // =========================================================
-    // 7. 당첨번호 파싱 & 누적 관리 기능 (빠른 입력 모달 + 탭 2)
+    // 8. 당첨번호 파싱 & 누적 관리 기능
     // =========================================================
     function parseNumbersLine(str) {
       const cleaned = str
@@ -1089,11 +1228,12 @@
     }
 
     function resetHistoryToDefault() {
-      if (!confirm('저장된 누적 기록을 공식 초기 10회차(1245~1254회) 데이터로 되돌릴까요?')) return;
+      if (!confirm('저장된 누적 기록을 공식 초기 데이터로 되돌리고 시트를 다시 불러올까요?')) return;
       state.history = normalizeHistory(DEFAULT_HISTORY);
       saveHistory();
       recalcAllState();
-      showToast('공식 기준 데이터(1245~1254회)로 복구되었습니다.', 'info');
+      syncFromGoogleSheet(false);
+      showToast('초기 데이터로 복구되었습니다.', 'info');
     }
 
     function renderHistoryTab() {
@@ -1137,7 +1277,7 @@
     }
 
     // =========================================================
-    // 8. 1단계: 자동 2장 생성 & 빈도 분석
+    // 9. 1단계: 자동 2장 생성 & 빈도 분석
     // =========================================================
     function generateAutoTwoSheets() {
       const games = [];
@@ -1310,7 +1450,7 @@
     }
 
     // =========================================================
-    // 9. 2단계: 이월수 고정 선택 & 실시간 밸런스 진단
+    // 10. 2단계: 이월수 고정 선택 & 실시간 밸런스 진단
     // =========================================================
     function getAllFixedNumbers() {
       const combined = new Set([...state.selectedAutoFixed, ...state.selectedCarryFixed]);
@@ -1459,7 +1599,7 @@
     }
 
     // =========================================================
-    // 10. 3단계: 정밀 필터 & 반자동 5게임 생성
+    // 11. 3단계: 정밀 필터 & 반자동 5게임 생성
     // =========================================================
     function syncSumSliders(changed) {
       const minEl = document.getElementById('filter-sum-min');
@@ -1662,7 +1802,7 @@
     }
 
     // =========================================================
-    // 11. 탭 3: 변동성 백테스트 시뮬레이터
+    // 12. 탭 3: 변동성 백테스트 시뮬레이터
     // =========================================================
     function setSimRuns(runs) {
       state.simRuns = runs;
@@ -1911,18 +2051,20 @@
     }
 
     // =========================================================
-    // 12. 초기화 & 1분마다 토요일 추첨 경계 자동 감지
+    // 13. 초기화, 시트 자동 동기화 & 토요일 경계 감지
     // =========================================================
     window.addEventListener('DOMContentLoaded', () => {
       loadHistory();
       recalcAllState();
       runOneClickAll();
+      syncFromGoogleSheet(false);
 
       setInterval(() => {
         const prevTarget = state.schedule.activeTargetRound;
         const nextSchedule = computeScheduleState();
         if (nextSchedule.activeTargetRound !== prevTarget) {
           recalcAllState();
+          syncFromGoogleSheet(false);
           showToast(`${nextSchedule.activeTargetRound}회차로 자동 전환되었습니다!`, 'info');
         }
       }, 60000);
