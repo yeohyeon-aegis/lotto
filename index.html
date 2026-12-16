@@ -1275,4 +1275,654 @@
       const raw = document.getElementById('manual-input-area').value.trim();
       const errBox = document.getElementById('manual-error');
       if (!raw) {
-        errBox.textContent = '번호
+        errBox.textContent = '번호를 한 줄 이상 입력해 주세요.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      if (lines.length > 10) {
+        errBox.textContent = '최대 10게임(2장)까지만 입력할 수 있습니다.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const parsedGames = [];
+      for (let i = 0; i < lines.length; i++) {
+        const nums = lines[i].split(/[\s,\/]+/).filter(Boolean).map(Number);
+        const unique = new Set(nums);
+        if (nums.length !== 6 || unique.size !== 6 || nums.some(n => isNaN(n) || n < 1 || n > 45)) {
+          errBox.textContent = `${i + 1}번째 줄의 형식이 올바르지 않습니다. (1~45 사이 중복 없는 숫자 6개 필요)`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        parsedGames.push(Array.from(unique).sort((a, b) => a - b));
+      }
+
+      closeManualModal();
+      setAutoGamesAndAnalyze(parsedGames);
+      showToast(`입력하신 ${parsedGames.length}게임의 빈도를 분석했습니다.`, 'success');
+    }
+
+    // =========================================================
+    // 9. 2단계: 이월수 고정 선택 & 실시간 밸런스 진단
+    // =========================================================
+    function getAllFixedNumbers() {
+      const combined = new Set([...state.selectedAutoFixed, ...state.selectedCarryFixed]);
+      return Array.from(combined).sort((a, b) => a - b);
+    }
+
+    function renderCarryoverSection() {
+      const sc = state.schedule;
+      const carryNums = sc.carryoverRecord.nums;
+      const container = document.getElementById('carryover-container');
+      const boxTitle = document.getElementById('carryover-box-title');
+      const statusPill = document.getElementById('carryover-status-pill');
+      const noticeBox = document.getElementById('step2-missing-notice');
+      const noticeText = document.getElementById('step2-missing-text');
+
+      boxTitle.textContent = `${sc.carryoverRecord.round}회 당첨번호 (클릭하여 이월수 고정)`;
+      if (sc.hasExpectedPrev) {
+        statusPill.className = 'text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700';
+        statusPill.textContent = '권장: 1개 선택';
+        noticeBox.classList.add('hidden');
+      } else {
+        statusPill.className = 'text-xs font-extrabold px-2 py-0.5 rounded-md bg-amber-200 text-amber-900';
+        statusPill.textContent = `${sc.expectedPrevRound}회 미입력`;
+        noticeBox.classList.remove('hidden');
+        noticeText.textContent = `⚠️ 직전 ${sc.expectedPrevRound}회 번호가 없어 ${sc.carryoverRecord.round}회 기준으로 표시 중입니다.`;
+      }
+
+      container.innerHTML = carryNums.map(num => {
+        const isCarrySelected = state.selectedCarryFixed.has(num);
+        const isAutoSelected = state.selectedAutoFixed.has(num);
+        const isHigh = num >= 32;
+
+        return `
+          <button onclick="toggleCarryFixed(${num})" class="flex flex-col items-center justify-center p-2.5 rounded-xl border transition ${isCarrySelected ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}">
+            ${renderBallHTML(num, 'md', isCarrySelected)}
+            <span class="mt-2 text-[10px] font-bold ${isHigh ? 'text-emerald-600' : 'text-slate-400'}">
+              ${isHigh ? '32+ 추천' : `${Math.floor(num / 10) * 10 || 1}번대`}
+            </span>
+            ${isAutoSelected ? `<span class="text-[9px] text-blue-600 font-bold mt-0.5">자동겹침</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleCarryFixed(num) {
+      if (state.selectedCarryFixed.has(num)) {
+        state.selectedCarryFixed.delete(num);
+      } else {
+        if (!state.selectedAutoFixed.has(num) && getAllFixedNumbers().length >= 5) {
+          showToast('고정수는 최대 5개까지만 선택할 수 있습니다.', 'error');
+          return;
+        }
+        state.selectedCarryFixed.add(num);
+      }
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+    }
+
+    function removeFixedNumber(num) {
+      state.selectedAutoFixed.delete(num);
+      state.selectedCarryFixed.delete(num);
+      renderAutoSheets();
+      renderTopFreq();
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+    }
+
+    function clearAllFixed() {
+      state.selectedAutoFixed.clear();
+      state.selectedCarryFixed.clear();
+      renderAutoSheets();
+      renderTopFreq();
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+      showToast('모든 고정수가 초기화되었습니다.', 'info');
+    }
+
+    function renderFixedDiagnosis() {
+      const fixed = getAllFixedNumbers();
+      const ballsEl = document.getElementById('fixed-balls-display');
+      const diagEl = document.getElementById('fixed-diagnosis-list');
+
+      if (fixed.length === 0) {
+        ballsEl.innerHTML = `<span class="text-xs text-slate-400">선택된 고정수가 없습니다. (1·2단계에서 번호를 클릭하세요)</span>`;
+      } else {
+        ballsEl.innerHTML = fixed.map(n => `
+          <div class="inline-flex items-center gap-1 bg-slate-700/80 pl-1 pr-2 py-1 rounded-full border border-slate-600">
+            ${renderBallHTML(n, 'sm', false)}
+            <button onclick="removeFixedNumber(${n})" class="text-slate-300 hover:text-rose-400 ml-0.5 text-xs font-bold" title="제거">✕</button>
+          </div>
+        `).join('');
+      }
+
+      const oddCount = fixed.filter(n => n % 2 === 1).length;
+      const evenCount = fixed.length - oddCount;
+      const sum = fixed.reduce((a, b) => a + b, 0);
+      const highCount = fixed.filter(n => n >= 32).length;
+
+      let oddEvenStatus = { icon: '⚪', text: '고정수 선택 대기', cls: 'text-slate-400' };
+      if (fixed.length > 0) {
+        if (fixed.length === 3 && ((oddCount === 2 && evenCount === 1) || (oddCount === 1 && evenCount === 2))) {
+          oddEvenStatus = { icon: '✅', text: `홀 ${oddCount} : 짝 ${evenCount} (최적 2:1 밸런스)`, cls: 'text-emerald-400' };
+        } else if (oddCount === fixed.length || evenCount === fixed.length) {
+          oddEvenStatus = { icon: '⚠️', text: `홀 ${oddCount} : 짝 ${evenCount} (한쪽 쏠림 주의)`, cls: 'text-amber-400' };
+        } else {
+          oddEvenStatus = { icon: '✅', text: `홀 ${oddCount} : 짝 ${evenCount} (양호)`, cls: 'text-emerald-400' };
+        }
+      }
+
+      let sumStatus = { icon: '⚪', text: '고정수 선택 대기', cls: 'text-slate-400' };
+      if (fixed.length > 0) {
+        if (fixed.length === 3) {
+          if (sum >= 55 && sum <= 85) {
+            sumStatus = { icon: '✅', text: `합계 ${sum} (3개 권장 55~85 안정권)`, cls: 'text-emerald-400' };
+          } else {
+            sumStatus = { icon: '⚠️', text: `합계 ${sum} (권장 55~85 이탈, 반자동 균형 주의)`, cls: 'text-amber-400' };
+          }
+        } else {
+          sumStatus = { icon: 'ℹ️', text: `현재 ${fixed.length}개 합계 ${sum}`, cls: 'text-blue-300' };
+        }
+      }
+
+      let highStatus = { icon: '⚪', text: '고정수 선택 대기', cls: 'text-slate-400' };
+      if (fixed.length > 0) {
+        if (highCount >= 1) {
+          highStatus = { icon: '✅', text: `32+ 고번호 ${highCount}개 포함 (기댓값 유리)`, cls: 'text-emerald-400' };
+        } else {
+          highStatus = { icon: '⚠️', text: `32+ 고번호 미포함 (1개 이상 권장)`, cls: 'text-amber-400' };
+        }
+      }
+
+      diagEl.innerHTML = `
+        <div class="flex items-center justify-between bg-slate-800/60 rounded-lg px-3 py-2">
+          <span class="text-slate-300">홀짝 비율</span>
+          <span class="font-bold ${oddEvenStatus.cls}">${oddEvenStatus.icon} ${oddEvenStatus.text}</span>
+        </div>
+        <div class="flex items-center justify-between bg-slate-800/60 rounded-lg px-3 py-2">
+          <span class="text-slate-300">고정수 합계</span>
+          <span class="font-bold ${sumStatus.cls}">${sumStatus.icon} ${sumStatus.text}</span>
+        </div>
+        <div class="flex items-center justify-between bg-slate-800/60 rounded-lg px-3 py-2">
+          <span class="text-slate-300">32+ 고번호</span>
+          <span class="font-bold ${highStatus.cls}">${highStatus.icon} ${highStatus.text}</span>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 10. 3단계: 정밀 필터 & 반자동 5게임 생성
+    // =========================================================
+    function syncSumSliders(changed) {
+      const minEl = document.getElementById('filter-sum-min');
+      const maxEl = document.getElementById('filter-sum-max');
+      let minV = Number(minEl.value);
+      let maxV = Number(maxEl.value);
+
+      if (minV > maxV - 10) {
+        if (changed === 'min') {
+          maxV = Math.min(230, minV + 10);
+          maxEl.value = maxV;
+        } else {
+          minV = Math.max(60, maxV - 10);
+          minEl.value = minV;
+        }
+      }
+      document.getElementById('filter-sum-label').textContent = `${minV} ~ ${maxV}`;
+    }
+
+    function analyzeGameStats(game) {
+      const sum = game.reduce((a, b) => a + b, 0);
+      const odd = game.filter(n => n % 2 === 1).length;
+      const even = 6 - odd;
+      const high32 = game.filter(n => n >= 32).length;
+
+      const endMap = {};
+      game.forEach(n => {
+        const d = n % 10;
+        endMap[d] = (endMap[d] || 0) + 1;
+      });
+      const sameEndingGroups = Object.values(endMap).filter(c => c >= 2).length;
+
+      let consecPairs = 0;
+      for (let i = 0; i < game.length - 1; i++) {
+        if (game[i + 1] - game[i] === 1) consecPairs++;
+      }
+
+      const hasCold = state.stats ? game.some(n => state.stats.coldSet.has(n)) : false;
+      return { sum, odd, even, high32, sameEndingGroups, consecPairs, hasCold };
+    }
+
+    function passesFilters(game, filters) {
+      const st = analyzeGameStats(game);
+      if (filters.sumOn && (st.sum < filters.sumMin || st.sum > filters.sumMax)) return false;
+      if (filters.oddEvenOn && (st.odd < 2 || st.odd > 4)) return false;
+      if (filters.ending === 'prefer' && (st.sameEndingGroups < 1 || st.sameEndingGroups > 2)) return false;
+      if (filters.ending === 'none' && st.sameEndingGroups > 0) return false;
+      if (filters.consec === 'include' && st.consecPairs < 1) return false;
+      if (filters.consec === 'none' && st.consecPairs > 0) return false;
+      if (filters.coldOn && state.stats.coldList.length > 0 && !st.hasCold) return false;
+      return true;
+    }
+
+    function generateSemiAutoGames() {
+      const fixed = getAllFixedNumbers();
+      const fixedSet = new Set(fixed);
+
+      const filters = {
+        sumOn: document.getElementById('filter-sum-on').checked,
+        sumMin: Number(document.getElementById('filter-sum-min').value),
+        sumMax: Number(document.getElementById('filter-sum-max').value),
+        oddEvenOn: document.getElementById('filter-oddeven-on').checked,
+        ending: document.getElementById('filter-ending').value,
+        consec: document.getElementById('filter-consec').value,
+        coldOn: document.getElementById('filter-cold-on').checked
+      };
+
+      const pool = [];
+      for (let i = 1; i <= 45; i++) {
+        if (!fixedSet.has(i)) pool.push(i);
+      }
+
+      const results = [];
+      const seenKeys = new Set();
+      const maxAttempts = 12000;
+      let attempts = 0;
+
+      while (results.length < 5 && attempts < maxAttempts) {
+        attempts++;
+        const picked = [...fixed];
+        const usedIdx = new Set();
+        while (picked.length < 6) {
+          const idx = Math.floor(Math.random() * pool.length);
+          if (!usedIdx.has(idx)) {
+            usedIdx.add(idx);
+            picked.push(pool[idx]);
+          }
+        }
+        picked.sort((a, b) => a - b);
+        const key = picked.join(',');
+        if (seenKeys.has(key)) continue;
+
+        if (passesFilters(picked, filters)) {
+          seenKeys.add(key);
+          results.push(picked);
+        }
+      }
+
+      state.semiAutoGames = results;
+      const warnBox = document.getElementById('filter-warning-box');
+      if (results.length < 5) warnBox.classList.remove('hidden');
+      else warnBox.classList.add('hidden');
+
+      renderSemiAutoResults(fixedSet);
+      if (results.length === 5) {
+        showToast(`필터를 통과한 ${state.schedule.activeTargetRound}회 반자동 5게임이 생성되었습니다!`, 'success');
+      }
+    }
+
+    function relaxFiltersAndGenerate() {
+      document.getElementById('filter-sum-min').value = 90;
+      document.getElementById('filter-sum-max').value = 190;
+      syncSumSliders('min');
+      document.getElementById('filter-ending').value = 'any';
+      document.getElementById('filter-consec').value = 'any';
+      document.getElementById('filter-cold-on').checked = false;
+      generateSemiAutoGames();
+    }
+
+    function renderSemiAutoResults(fixedSet) {
+      const container = document.getElementById('semi-auto-results');
+      const copyBtn = document.getElementById('copy-kakao-btn');
+      const labels = ['A', 'B', 'C', 'D', 'E'];
+
+      if (state.semiAutoGames.length === 0) {
+        copyBtn.disabled = true;
+        container.innerHTML = `<div class="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">조건을 만족하는 조합을 찾지 못했습니다. 위 '필터 자동 완화' 버튼을 눌러보세요.</div>`;
+        return;
+      }
+
+      copyBtn.disabled = false;
+      container.innerHTML = state.semiAutoGames.map((game, idx) => {
+        const st = analyzeGameStats(game);
+        return `
+          <div class="bg-slate-50 hover:bg-slate-100/70 transition rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="w-7 h-7 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center shrink-0">${labels[idx]}</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                ${game.map(n => renderBallHTML(n, 'md', fixedSet.has(n))).join('')}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">합계 ${st.sum}</span>
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">홀${st.odd}:짝${st.even}</span>
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">동끝 ${st.sameEndingGroups}쌍</span>
+              <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">연속 ${st.consecPairs}쌍</span>
+              <span class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">32+ ${st.high32}개</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyKakaoText() {
+      if (!state.semiAutoGames.length) return;
+      const sc = state.schedule;
+      const fixed = getAllFixedNumbers();
+      const labels = ['A', 'B', 'C', 'D', 'E'];
+
+      let text = `[${sc.activeTargetRound}회 로또 반자동 추천 조합]\n`;
+      text += `🔒 고정수: ${fixed.length ? fixed.join(', ') : '없음'}\n`;
+      text += `------------------------\n`;
+      state.semiAutoGames.forEach((g, idx) => {
+        const st = analyzeGameStats(g);
+        text += `${labels[idx]}: ${g.map(n => String(n).padStart(2, '0')).join(' - ')} (합${st.sum} / 홀${st.odd}:짝${st.even})\n`;
+      });
+      text += `------------------------\n`;
+      text += `* ${sc.carryoverRecord.round}회 이월수 + 자동 2장 최다빈출 전략 적용`;
+
+      copyTextToClipboard(text, '카톡 공유용 텍스트가 클립보드에 복사되었습니다!');
+    }
+
+    function runOneClickAll() {
+      switchTab(1);
+      const games = [];
+      for (let i = 0; i < 10; i++) games.push(generateRandomGame());
+      setAutoGamesAndAnalyze(games);
+
+      state.selectedCarryFixed.clear();
+      const carryNums = state.schedule.carryoverRecord.nums;
+      const autoFixedArr = Array.from(state.selectedAutoFixed);
+      const oddCnt = autoFixedArr.filter(n => n % 2 === 1).length;
+      const highCarry = carryNums.filter(n => n >= 32 && !state.selectedAutoFixed.has(n));
+      let pickCarry = highCarry[0] || carryNums.find(n => !state.selectedAutoFixed.has(n)) || carryNums[0];
+
+      if (autoFixedArr.length === 2 && oddCnt === 2) {
+        const evenCandidate = highCarry.find(n => n % 2 === 0);
+        if (evenCandidate) pickCarry = evenCandidate;
+      } else if (autoFixedArr.length === 2 && oddCnt === 0) {
+        const oddCandidate = highCarry.find(n => n % 2 === 1);
+        if (oddCandidate) pickCarry = oddCandidate;
+      } else if (highCarry.length > 0) {
+        pickCarry = highCarry[Math.floor(Math.random() * highCarry.length)];
+      }
+      state.selectedCarryFixed.add(pickCarry);
+
+      renderCarryoverSection();
+      renderFixedDiagnosis();
+      generateSemiAutoGames();
+    }
+
+    // =========================================================
+    // 11. 탭 3: 변동성 백테스트 시뮬레이터
+    // =========================================================
+    function setSimRuns(runs) {
+      state.simRuns = runs;
+      [100, 1000, 5000].forEach(r => {
+        const btn = document.getElementById(`sim-run-${r}`);
+        btn.className = r === runs
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-600 shadow-sm transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      });
+    }
+
+    function evaluateTicket(ticket, winSet, bonus) {
+      let match = 0;
+      for (let i = 0; i < 6; i++) {
+        if (winSet.has(ticket[i])) match++;
+      }
+      if (match === 6) return { rank: 1, prize: 2000000000 };
+      if (match === 5 && ticket.includes(bonus)) return { rank: 2, prize: 50000000 };
+      if (match === 5) return { rank: 3, prize: 1500000 };
+      if (match === 4) return { rank: 4, prize: 50000 };
+      if (match === 3) return { rank: 5, prize: 5000 };
+      return { rank: 0, prize: 0 };
+    }
+
+    function runBacktest() {
+      const runs = state.simRuns;
+      const initStats = () => ({
+        rank5: 0, rank4: 0, rank3Plus: 0,
+        multiHitRounds: 0, zeroHitRounds: 0,
+        maxRoundPrize: 0, totalPrize: 0
+      });
+
+      const stratA = initStats();
+      const stratB = initStats();
+      let prevWin = generateRandomGame();
+
+      for (let r = 0; r < runs; r++) {
+        const drawPool = new Set();
+        while (drawPool.size < 7) drawPool.add(Math.floor(Math.random() * 45) + 1);
+        const drawArr = Array.from(drawPool);
+        const winNums = drawArr.slice(0, 6);
+        const bonus = drawArr[6];
+        const winSet = new Set(winNums);
+
+        const auto10 = [];
+        const freq = new Int8Array(46);
+        for (let i = 0; i < 10; i++) {
+          const g = generateRandomGame();
+          auto10.push(g);
+          for (let j = 0; j < 6; j++) freq[g[j]]++;
+        }
+
+        let top1 = 1, top2 = 2, max1 = -1, max2 = -1;
+        for (let n = 1; n <= 45; n++) {
+          if (freq[n] > max1) {
+            max2 = max1; top2 = top1;
+            max1 = freq[n]; top1 = n;
+          } else if (freq[n] > max2) {
+            max2 = freq[n]; top2 = n;
+          }
+        }
+
+        let carry = prevWin[Math.floor(Math.random() * 6)];
+        if (carry === top1 || carry === top2) {
+          carry = prevWin.find(x => x !== top1 && x !== top2) || prevWin[0];
+        }
+        const fixed3 = [top1, top2, carry];
+
+        const semi5 = [];
+        for (let i = 0; i < 5; i++) {
+          const s = new Set(fixed3);
+          while (s.size < 6) s.add(Math.floor(Math.random() * 45) + 1);
+          semi5.push(Array.from(s));
+        }
+
+        const gamesA = auto10.concat(semi5);
+        let hitsA = 0, roundPrizeA = 0;
+        for (let i = 0; i < 15; i++) {
+          const res = evaluateTicket(gamesA[i], winSet, bonus);
+          if (res.rank > 0) {
+            hitsA++;
+            roundPrizeA += res.prize;
+            if (res.rank === 5) stratA.rank5++;
+            else if (res.rank === 4) stratA.rank4++;
+            else stratA.rank3Plus++;
+          }
+        }
+        if (hitsA >= 2) stratA.multiHitRounds++;
+        if (hitsA === 0) stratA.zeroHitRounds++;
+        if (roundPrizeA > stratA.maxRoundPrize) stratA.maxRoundPrize = roundPrizeA;
+        stratA.totalPrize += roundPrizeA;
+
+        let hitsB = 0, roundPrizeB = 0;
+        for (let i = 0; i < 15; i++) {
+          const g = generateRandomGame();
+          const res = evaluateTicket(g, winSet, bonus);
+          if (res.rank > 0) {
+            hitsB++;
+            roundPrizeB += res.prize;
+            if (res.rank === 5) stratB.rank5++;
+            else if (res.rank === 4) stratB.rank4++;
+            else stratB.rank3Plus++;
+          }
+        }
+        if (hitsB >= 2) stratB.multiHitRounds++;
+        if (hitsB === 0) stratB.zeroHitRounds++;
+        if (roundPrizeB > stratB.maxRoundPrize) stratB.maxRoundPrize = roundPrizeB;
+        stratB.totalPrize += roundPrizeB;
+
+        prevWin = winNums;
+      }
+
+      renderBacktestResults(runs, stratA, stratB);
+      showToast(`${runs.toLocaleString()}회 가상 추첨 시뮬레이션이 완료되었습니다.`, 'success');
+    }
+
+    function renderBacktestResults(runs, a, b) {
+      const area = document.getElementById('backtest-results-area');
+      const fmt = n => n.toLocaleString();
+      const pct = n => ((n / runs) * 100).toFixed(1) + '%';
+      const maxMulti = Math.max(a.multiHitRounds, b.multiHitRounds, 1);
+      const maxZero = Math.max(a.zeroHitRounds, b.zeroHitRounds, 1);
+
+      area.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-blue-50/60 rounded-2xl border border-blue-200 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-extrabold">전략 A: 내 반자동 전략</span>
+              <span class="text-xs font-semibold text-blue-800">${fmt(runs)}회 (${fmt(runs * 15)}게임)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mb-4">
+              <div class="bg-white rounded-xl p-2.5 border border-blue-100">
+                <div class="text-[11px] text-slate-400 font-semibold">5등 당첨</div>
+                <div class="text-lg font-extrabold text-slate-900 mt-0.5">${fmt(a.rank5)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-blue-100">
+                <div class="text-[11px] text-slate-400 font-semibold">4등 당첨</div>
+                <div class="text-lg font-extrabold text-blue-600 mt-0.5">${fmt(a.rank4)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-blue-100">
+                <div class="text-[11px] text-slate-400 font-semibold">3등 이상</div>
+                <div class="text-lg font-extrabold text-rose-600 mt-0.5">${fmt(a.rank3Plus)}회</div>
+              </div>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-blue-100">
+                <span class="text-slate-500">멀티 히트 (1회차 2게임+ 동시 당첨)</span>
+                <span class="font-extrabold text-blue-700">${fmt(a.multiHitRounds)}회 (${pct(a.multiHitRounds)})</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-blue-100">
+                <span class="text-slate-500">전멸 회차 비율 (0게임 당첨)</span>
+                <span class="font-extrabold text-slate-700">${pct(a.zeroHitRounds)}</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-blue-100">
+                <span class="text-slate-500">최고 단일 회차 당첨금</span>
+                <span class="font-extrabold text-emerald-600">${fmt(a.maxRoundPrize)}원</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-700 text-white text-xs font-extrabold">전략 B: 순수 자동 3장</span>
+              <span class="text-xs font-semibold text-slate-500">${fmt(runs)}회 (${fmt(runs * 15)}게임)</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mb-4">
+              <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                <div class="text-[11px] text-slate-400 font-semibold">5등 당첨</div>
+                <div class="text-lg font-extrabold text-slate-900 mt-0.5">${fmt(b.rank5)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                <div class="text-[11px] text-slate-400 font-semibold">4등 당첨</div>
+                <div class="text-lg font-extrabold text-slate-700 mt-0.5">${fmt(b.rank4)}회</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-slate-200">
+                <div class="text-[11px] text-slate-400 font-semibold">3등 이상</div>
+                <div class="text-lg font-extrabold text-rose-600 mt-0.5">${fmt(b.rank3Plus)}회</div>
+              </div>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <span class="text-slate-500">멀티 히트 (1회차 2게임+ 동시 당첨)</span>
+                <span class="font-extrabold text-slate-700">${fmt(b.multiHitRounds)}회 (${pct(b.multiHitRounds)})</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <span class="text-slate-500">전멸 회차 비율 (0게임 당첨)</span>
+                <span class="font-extrabold text-slate-700">${pct(b.zeroHitRounds)}</span>
+              </div>
+              <div class="flex justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <span class="text-slate-500">최고 단일 회차 당첨금</span>
+                <span class="font-extrabold text-emerald-600">${fmt(b.maxRoundPrize)}원</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-bold text-white">변동성 구조 비교 (멀티 히트 vs 전멸률)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+            <div class="space-y-2">
+              <div class="text-slate-300">멀티 히트 (한 주에 2게임 이상 동시 당첨)</div>
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-blue-300 font-bold">내 전략</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width: ${Math.round((a.multiHitRounds / maxMulti) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(a.multiHitRounds)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-slate-400 font-bold">순수 자동</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-slate-500 rounded-full transition-all duration-500" style="width: ${Math.round((b.multiHitRounds / maxMulti) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(b.multiHitRounds)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-slate-300">전멸 회차 비율 (한 게임도 안 맞은 주)</div>
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-blue-300 font-bold">내 전략</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: ${Math.round((a.zeroHitRounds / maxZero) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(a.zeroHitRounds)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-16 text-slate-400 font-bold">순수 자동</span>
+                  <div class="flex-1 h-3 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-slate-500 rounded-full transition-all duration-500" style="width: ${Math.round((b.zeroHitRounds / maxZero) * 100)}%"></div>
+                  </div>
+                  <span class="w-14 text-right font-bold">${pct(b.zeroHitRounds)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-300 bg-slate-800/80 rounded-xl p-3.5 leading-relaxed border border-slate-700">
+            📊 <strong>시뮬레이션 해석:</strong> 두 전략의 장기 총 당첨 횟수는 수학적으로 거의 비슷하지만, <strong>고정수 3개를 묶은 반자동(내 전략)</strong>은 고정수가 빗나간 주엔 전멸률이 살짝 올라가는 대신, <strong>고정수가 2~3개 맞아떨어지는 주에 4·5등이 한꺼번에 터지는 '멀티 히트' 변동성</strong>을 키우는 구조로 작동합니다.
+          </p>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 12. 초기화 & 1분마다 토요일 추첨 경계 자동 감지
+    // =========================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadHistory();
+      recalcAllState();
+      runOneClickAll();
+
+      // 페이지 열어둔 채 토요일 20:45를 넘길 때도 자동으로 회차 전환
+      setInterval(() => {
+        const prevTarget = state.schedule.activeTargetRound;
+        const nextSchedule = computeScheduleState();
+        if (nextSchedule.activeTargetRound !== prevTarget) {
+          recalcAllState();
+          showToast(`${nextSchedule.activeTargetRound}회차로 자동 전환되었습니다!`, 'info');
+        }
+      }, 60000);
+    });
+  </script>
+</body>
+</html>
